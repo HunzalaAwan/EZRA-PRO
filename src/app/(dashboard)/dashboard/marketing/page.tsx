@@ -7,7 +7,7 @@ import { requireWorkspaceRoute } from '@/lib/workspace'
 
 export const metadata: Metadata = {
   title: 'Marketing',
-  description: 'What marketing earned, every tool with its switch, and what to try next.',
+  description: 'Your list, what runs on its own, what is coming up and what to try next.',
 }
 
 export default async function MarketingPage() {
