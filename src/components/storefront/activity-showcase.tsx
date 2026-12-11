@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { StarRow } from '@/components/storefront/storefront-hero'
+import { FolderBrowser } from '@/components/storefront/folder-browser'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useStorefrontSettings } from '@/hooks/use-storefront-settings'
 import { useActivityOverrides } from '@/hooks/use-pricing-override'
@@ -194,7 +195,9 @@ export function ActivityShowcase({
         .filter((entry) => entry.items.length > 0),
     [filtered],
   )
-  const grouped = groups.length > 1
+  // The business's own folders, when it browses by them and has at least one at the top.
+  const folderMode = settings.browse === 'folders' && settings.folders.some((folder) => !folder.parentId && folder.name.trim())
+  const grouped = groups.length > 1 && !folderMode
   const active: GroupKey = group !== 'all' && groups.some((entry) => entry.kind === group) ? group : 'all'
   const activeGroup = active === 'all' ? undefined : groups.find((entry) => entry.kind === active)
   const activeItems = activeGroup ? activeGroup.items : active === 'all' ? filtered : []
@@ -241,14 +244,16 @@ export function ActivityShowcase({
               Every activity we offer
             </h2>
             <p className="mt-3 text-base leading-relaxed text-muted">
-              {active === 'all'
+              {folderMode
+                ? `${formatNumber(activities.length)} ${pluralize(activities.length, 'activity', 'activities')}, all with live availability. Open a folder to see what is inside.`
+                : active === 'all'
                 ? `${formatNumber(activities.length)} ${pluralize(activities.length, 'activity', 'activities')}${grouped ? ` in ${groups.length} categories` : ''}, all with live availability.`
                 : `${formatNumber(activeItems.length)} in ${(activeGroup?.meta ?? STOREFRONT_GROUPS[active]).label.toLowerCase()}. ${(activeGroup?.meta ?? STOREFRONT_GROUPS[active]).blurb}`}{' '}
-              Pick a date and your spot is held the moment you book.
+              {folderMode ? null : 'Pick a date and your spot is held the moment you book.'}
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className={cn('flex shrink-0 items-center gap-3', folderMode && 'hidden')}>
             <span className="hidden text-xs font-medium text-subtle sm:inline">Sort</span>
             <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
               <SelectTrigger
@@ -309,6 +314,9 @@ export function ActivityShowcase({
           </div>
         ) : null}
 
+        {folderMode ? (
+          <FolderBrowser folders={settings.folders} activities={activities} grid={grid} imageOf={(activity) => primaryMedia(activity)?.url} />
+        ) : (
         <div id="catalogue-list" role={grouped ? 'tabpanel' : undefined}>
           {/* ---------- featured ---------- */}
           {showFeatured && !grouped ? (
@@ -372,6 +380,7 @@ export function ActivityShowcase({
             <div className="mt-6">{grid(activeItems.filter((activity) => !heroIds.has(activity.id)), `${active}-${sort}`)}</div>
           )}
         </div>
+        )}
       </div>
     </section>
   )

@@ -51,6 +51,26 @@ export interface StorefrontBrand {
 export type MobileLayout = 'cards' | 'grid' | 'list'
 export type DesktopLayout = 'grid' | 'list'
 
+/**
+ * A folder on the storefront: a photo tile that opens to its activities and
+ * its own subfolders ("Trail rides" → "Private rides"). Order is list order.
+ */
+export interface StorefrontFolder {
+  id: string
+  name: string
+  /** One short line under the name. */
+  tagline?: string
+  /** A photo URL. Absent: the first activity's photo inside it. */
+  image?: string
+  /** The folder it sits in; null at the top. */
+  parentId: string | null
+  /** Activity ids, in the order they show. */
+  activityIds: string[]
+}
+
+/** How the storefront lists activities: shelves by kind, or the business's own folders. */
+export type StorefrontBrowse = 'list' | 'folders'
+
 export interface StorefrontSettings {
   version: 1
   /** Which optional sections the homepage shows. The hero and the experiences always show. */
@@ -58,6 +78,8 @@ export interface StorefrontSettings {
   mobileLayout: MobileLayout
   desktopLayout: DesktopLayout
   brand: StorefrontBrand
+  browse: StorefrontBrowse
+  folders: StorefrontFolder[]
 }
 
 export const SECTION_META: { key: StorefrontSectionKey; label: string; hint: string }[] = [
@@ -119,7 +141,30 @@ export function defaultStorefrontSettings(vertical: VerticalKey): StorefrontSett
     mobileLayout: 'cards',
     desktopLayout: 'grid',
     brand: defaultBrand(),
+    browse: 'list',
+    folders: [],
   }
+}
+
+/** Saved folders without broken entries, and none that points at a folder that is gone. */
+export function cleanFolders(value: unknown): StorefrontFolder[] {
+  if (!Array.isArray(value)) return []
+  const folders = value.flatMap((raw): StorefrontFolder[] => {
+    if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string') return []
+    const entry = raw as Partial<StorefrontFolder>
+    return [
+      {
+        id: entry.id!,
+        name: typeof entry.name === 'string' ? entry.name : '',
+        ...(typeof entry.tagline === 'string' && entry.tagline.trim() ? { tagline: entry.tagline } : {}),
+        ...(typeof entry.image === 'string' && entry.image.trim() ? { image: entry.image } : {}),
+        parentId: typeof entry.parentId === 'string' ? entry.parentId : null,
+        activityIds: Array.isArray(entry.activityIds) ? entry.activityIds.filter((id): id is string => typeof id === 'string') : [],
+      },
+    ]
+  })
+  const ids = new Set(folders.map((folder) => folder.id))
+  return folders.map((folder) => (folder.parentId && !ids.has(folder.parentId) ? { ...folder, parentId: null } : folder))
 }
 
 export function defaultBrand(): StorefrontBrand {
@@ -181,6 +226,8 @@ export function mergeStorefrontSettings(defaults: StorefrontSettings, raw: strin
       version: 1,
       sections: { ...defaults.sections, ...(parsed.sections ?? {}) },
       brand: { ...defaults.brand, ...(parsed.brand ?? {}) },
+      browse: parsed.browse === 'folders' ? 'folders' : 'list',
+      folders: cleanFolders(parsed.folders),
     }
   } catch {
     return defaults

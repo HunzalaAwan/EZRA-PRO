@@ -45,6 +45,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { StorefrontFoldersCard } from '@/components/dashboard/storefront/folders-card'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toaster'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
@@ -370,6 +371,20 @@ export function StorefrontAdminClient({
               </div>
             </CardContent>
           </Card>
+
+          {/* ---------------- Folders ---------------- */}
+          {tenant.vertical === 'restaurants' || tenant.vertical === 'hotels' ? null : (
+            <StorefrontFoldersCard
+              tenant={tenant}
+              publicPath={PUBLIC_PATH}
+              activities={STOREFRONT.activities.map((activity) => ({
+                id: activity.id,
+                name: activity.name,
+                kind: activity.kind ?? 'trip',
+                image: (activity.media.find((media) => media.isPrimary) ?? activity.media[0])?.url,
+              }))}
+            />
+          )}
 
           {/* ---------------- Layout and sections ---------------- */}
           <Card>
