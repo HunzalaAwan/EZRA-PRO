@@ -5,16 +5,16 @@ import { CalendarDays, Clock, Copy, Plus, RotateCcw, Save, Sun, Trash2 } from 'l
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { useBookingDefaults } from '@/hooks/use-booking-defaults'
 import {
-  MONTHS,
   WEEKDAY_NAME,
   WEEK_ORDER,
+  dateWords,
   hoursOn,
   seasonRange,
   weekOf,
@@ -37,7 +37,6 @@ import type { Tenant, WeekdayKey } from '@/types'
    ========================================================================== */
 
 const newId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`
-const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
 function shiftKey(dateKey: string, days: number): string {
   const date = new Date(`${dateKey}T12:00:00`)
@@ -52,8 +51,10 @@ function problemsOf(hours: OperatingHours): string[] {
   const bad = (value: OpenClose | null) => Boolean(value && value.close <= value.open)
   const out: string[] = []
   if (WEEK_ORDER.some((key) => bad(hours.week[key]))) out.push('Regular hours: a day closes before it opens.')
+  if (hours.from && hours.to && hours.to < hours.from) out.push('Regular hours: the end date is before the start.')
   hours.seasons.forEach((season) => {
     if (!season.name.trim()) out.push('Every season needs a name.')
+    if (season.to < season.from && !season.repeat) out.push(`${season.name.trim() || 'A season'}: it ends before it starts.`)
     if (WEEK_ORDER.some((key) => bad(season.week[key]))) out.push(`${season.name.trim() || 'A season'}: a day closes before it opens.`)
   })
   hours.days.forEach((day) => {
@@ -96,7 +97,9 @@ export function OpeningHoursCard({ tenant, todayKey }: { tenant: Tenant; todayKe
   }
 
   const addSeason = () => {
-    update({ ...draft, seasons: [...draft.seasons, { id: newId('season'), name: draft.seasons.length === 0 ? 'Summer' : '', from: '06-01', to: '08-31', week: { ...draft.week } }] })
+    // Next summer by default: this year's if it hasn't started yet.
+    const year = Number(todayKey.slice(0, 4)) + (todayKey.slice(5) > '06-01' ? 1 : 0)
+    update({ ...draft, seasons: [...draft.seasons, { id: newId('season'), name: draft.seasons.length === 0 ? 'Summer' : '', from: `${year}-06-01`, to: `${year}-08-31`, repeat: true, week: { ...draft.week } }] })
   }
   const setSeason = (id: string, patch: Partial<HoursSeason>) => update({ ...draft, seasons: draft.seasons.map((season) => (season.id === id ? { ...season, ...patch } : season)) })
   const addDay = () => {
@@ -153,7 +156,9 @@ export function OpeningHoursCard({ tenant, todayKey }: { tenant: Tenant; todayKe
                       <span className={cn('mt-1 text-sm font-semibold tabular', day?.hours ? 'text-foreground' : 'text-muted')}>
                         {day?.hours ? `${day.hours.open}–${day.hours.close}` : 'Closed'}
                       </span>
-                      <span className="mt-0.5 truncate text-xs text-subtle">{day?.source === 'regular' ? 'Regular' : (day?.name ?? (day?.source === 'season' ? 'Season' : 'Own hours'))}</span>
+                      <span className="mt-0.5 truncate text-xs text-subtle">
+                        {day?.source === 'regular' ? 'Regular' : day?.source === 'outside' ? 'Outside your dates' : (day?.name ?? (day?.source === 'season' ? 'Season' : 'Own hours'))}
+                      </span>
                     </li>
                   )
                 })}
@@ -167,11 +172,39 @@ export function OpeningHoursCard({ tenant, todayKey }: { tenant: Tenant; todayKe
                   <h3 id="hours-regular" className="text-sm font-semibold text-foreground">
                     Regular hours
                   </h3>
-                  <p className="mt-0.5 text-xs text-subtle">Every week of the year, unless a season or a day says otherwise.</p>
+                  <p className="mt-0.5 text-xs text-subtle">Your usual week between these dates, unless a season or a day says otherwise.</p>
                 </div>
                 <Button size="sm" variant="ghost" leftIcon={<Copy />} onClick={() => update({ ...draft, week: weekOf(draft.week['1']) })}>
                   Monday’s hours every day
                 </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface-sunken/30 px-3.5 py-3">
+                <label className="flex items-center gap-2 text-sm text-muted">
+                  From
+                  <Input type="date" size="sm" aria-label="Regular hours start" value={draft.from ?? ''} onChange={(event) => update({ ...draft, from: event.target.value || null })} className="w-44" />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-muted">
+                  until
+                  <Input
+                    type="date"
+                    size="sm"
+                    aria-label="Regular hours end"
+                    disabled={draft.to === null}
+                    min={draft.from ?? undefined}
+                    value={draft.to ?? ''}
+                    onChange={(event) => update({ ...draft, to: event.target.value || null })}
+                    className="w-44"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-muted">
+                  <Checkbox checked={draft.to === null} onCheckedChange={(checked) => update({ ...draft, to: checked === true ? null : shiftKey(draft.from ?? todayKey, 364) })} />
+                  No end date
+                </label>
+                <span className="w-full text-xs text-subtle">
+                  {draft.from || draft.to
+                    ? `Regular hours apply ${draft.from ? `from ${dateWords(draft.from)}` : 'from now'}${draft.to ? ` until ${dateWords(draft.to)}` : ''}. Outside these dates you are closed unless a season covers the day.`
+                    : 'Leave the start empty to begin now.'}
+                </span>
               </div>
               <WeekEditor week={draft.week} onChange={(week) => update({ ...draft, week })} idPrefix="regular" />
             </section>
@@ -183,7 +216,7 @@ export function OpeningHoursCard({ tenant, todayKey }: { tenant: Tenant; todayKe
                   <Sun className="size-4 text-warning" aria-hidden="true" />
                   Seasonal hours
                 </h3>
-                <p className="mt-0.5 text-xs text-subtle">Hours for part of the year that come back every year. A later season wins where two overlap.</p>
+                <p className="mt-0.5 text-xs text-subtle">Hours for part of the year, once or every year. A later season wins where two overlap.</p>
               </div>
               {draft.seasons.map((season) => (
                 <SeasonEditor
@@ -323,40 +356,6 @@ function TimePair({ value, onChange, label }: { value: OpenClose; onChange: (val
 
 /* ---------- a season ---------- */
 
-function MonthDay({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
-  const month = Number(value.slice(0, 2))
-  const day = Number(value.slice(3, 5))
-  const set = (m: number, d: number) => onChange(`${String(m).padStart(2, '0')}-${String(Math.min(d, DAYS_IN_MONTH[m - 1])).padStart(2, '0')}`)
-  return (
-    <span className="flex items-center gap-2">
-      <Select value={String(day)} onValueChange={(next) => set(month, Number(next))}>
-        <SelectTrigger aria-label={`${label}, day`} className="w-20">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {Array.from({ length: DAYS_IN_MONTH[month - 1] }, (_, index) => index + 1).map((d) => (
-            <SelectItem key={d} value={String(d)}>
-              {d}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={String(month)} onValueChange={(next) => set(Number(next), day)}>
-        <SelectTrigger aria-label={`${label}, month`} className="w-36">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {MONTHS.map((name, index) => (
-            <SelectItem key={name} value={String(index + 1)}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </span>
-  )
-}
-
 function SeasonEditor({ season, onChange, onRemove }: { season: HoursSeason; onChange: (patch: Partial<HoursSeason>) => void; onRemove: () => void }) {
   const [open, setOpen] = React.useState(true)
   return (
@@ -364,9 +363,21 @@ function SeasonEditor({ season, onChange, onRemove }: { season: HoursSeason; onC
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <Input aria-label="Season name" value={season.name} placeholder="Summer" onChange={(event) => onChange({ name: event.target.value })} className="lg:w-44" />
         <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
-          <MonthDay value={season.from} onChange={(from) => onChange({ from })} label={`${season.name || 'Season'} starts`} />
+          <Input type="date" size="sm" aria-label={`${season.name || 'Season'} starts`} value={season.from} onChange={(event) => event.target.value && onChange({ from: event.target.value })} className="w-44" />
           to
-          <MonthDay value={season.to} onChange={(to) => onChange({ to })} label={`${season.name || 'Season'} ends`} />
+          <Input
+            type="date"
+            size="sm"
+            aria-label={`${season.name || 'Season'} ends`}
+            min={season.repeat ? undefined : season.from}
+            value={season.to}
+            onChange={(event) => event.target.value && onChange({ to: event.target.value })}
+            className="w-44"
+          />
+          <label className="flex items-center gap-2">
+            <Checkbox checked={season.repeat} onCheckedChange={(checked) => onChange({ repeat: checked === true })} />
+            Every year
+          </label>
         </span>
         <span className="flex items-center gap-1 lg:ml-auto">
           <Button size="sm" variant="ghost" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
@@ -378,7 +389,7 @@ function SeasonEditor({ season, onChange, onRemove }: { season: HoursSeason; onC
         </span>
       </div>
       <p className="text-xs text-subtle">
-        Every year, {seasonRange(season)} · {weekSummary(season.week)}
+        {seasonRange(season)} · {weekSummary(season.week)}
       </p>
       {open ? <WeekEditor week={season.week} onChange={(week) => onChange({ week })} idPrefix={season.id} /> : null}
     </div>

@@ -533,7 +533,7 @@ export function expandDays(activity: ScheduleSource, fromKey: string, toKey: str
     const weekday = cursor.getDay()
     const open = businessHours ? hoursOn(businessHours, dateKey) : undefined
     const businessClosed =
-      closedBy.get(dateKey) ?? (open && open.hours === null ? { by: 'hours' as const, reason: open.source === 'regular' ? `Closed on ${WEEKDAY_NAMES[weekday]}s` : open.name ? (open.source === 'day' ? open.name : `${open.name}: closed`) : 'Closed that day' } : undefined)
+      closedBy.get(dateKey) ?? (open && open.hours === null ? { by: 'hours' as const, reason: open.source === 'outside' ? 'Outside your opening dates' : open.source === 'regular' ? `Closed on ${WEEKDAY_NAMES[weekday]}s` : open.name ? (open.source === 'day' ? open.name : `${open.name}: closed`) : 'Closed that day' } : undefined)
     const dayChanges = changesByDay.get(dateKey)
     // The weekday's own spots (a private group: its size), when set: a change for the date still wins.
     const weekdaySpots = weekdaySpotsOf(activity, weekday)
