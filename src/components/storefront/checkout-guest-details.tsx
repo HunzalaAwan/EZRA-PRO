@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { DEFAULT_GUEST_FIELDS, answerProblem } from '@/lib/guest-requirements'
+import { shrinkImage } from '@/lib/image-file'
 import { cn } from '@/lib/utils'
 import type { GuestDetailsConfig, GuestFieldKey, GuestQuestion, WaiverTemplate } from '@/types'
 
@@ -220,31 +221,6 @@ export function AnswerField({
       }
     </Field>
   )
-}
-
-/** Shrinks a picked image to at most 1200 px on its long side, as a JPEG data URL. */
-async function shrinkImage(file: File): Promise<string> {
-  const url = URL.createObjectURL(file)
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = reject
-      img.src = url
-    })
-    const scale = Math.min(1, 1200 / Math.max(image.width, image.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.width * scale))
-    canvas.height = Math.max(1, Math.round(image.height * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('no canvas')
-    ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/jpeg', 0.78)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
 }
 
 function ImageAnswer({ id, value, onChange, invalid }: { id: string; value: string; onChange: (value: string) => void; invalid: boolean }) {

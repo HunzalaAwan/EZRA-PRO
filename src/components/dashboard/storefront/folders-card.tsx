@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, FolderPlus, FolderTree, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ExternalLink, FolderPlus, FolderTree, ImagePlus, Plus, Sparkles, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,7 +14,8 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { useStorefrontSettings } from '@/hooks/use-storefront-settings'
 import { ACTIVITY_KINDS, STOREFRONT_GROUPS, sharedKindOf } from '@/lib/activity-kinds'
-import { DEMO_FOLDERS, type StorefrontFolder } from '@/lib/storefront-settings'
+import { DEMO_FOLDERS, readStorefrontSettingsRaw, type StorefrontFolder } from '@/lib/storefront-settings'
+import { isDataImage, shrinkImage } from '@/lib/image-file'
 import { cn, pluralize } from '@/lib/utils'
 import type { ActivityKind, Tenant } from '@/types'
 
@@ -40,6 +41,31 @@ export function StorefrontFoldersCard({ tenant, activities, publicPath }: { tena
   const { settings, update } = useStorefrontSettings(tenant.slug, tenant.vertical)
   const folders = settings.folders
   const [open, setOpen] = React.useState<Record<string, boolean>>({})
+  const [uploading, setUploading] = React.useState<string | null>(null)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+  const uploadFor = React.useRef<string | null>(null)
+
+  /** A photo from the phone or computer, shrunk and kept with the folder. */
+  const upload = async (file: File | undefined) => {
+    const id = uploadFor.current
+    if (!file || !id) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Pick a photo', { description: 'A JPG, PNG or WebP image.' })
+      return
+    }
+    setUploading(id)
+    try {
+      const image = await shrinkImage(file, { max: 1400, quality: 0.8 })
+      update({ folders: settings.folders.map((folder) => (folder.id === id ? { ...folder, image } : folder)) })
+      // Saved only if the browser had room for it.
+      if (readStorefrontSettingsRaw(tenant.slug).includes(image.slice(-64))) toast.success('Photo added')
+      else toast.error('No room to save that photo', { description: 'This browser’s storage is full. Try a smaller photo or a photo link.' })
+    } catch {
+      toast.error('That photo could not be read', { description: 'Try another one.' })
+    } finally {
+      setUploading(null)
+    }
+  }
 
   const save = (next: StorefrontFolder[]) => update({ folders: next })
   const setFolder = (id: string, patch: Partial<StorefrontFolder>) => save(folders.map((folder) => (folder.id === id ? { ...folder, ...patch } : folder)))
@@ -148,20 +174,47 @@ export function StorefrontFoldersCard({ tenant, activities, publicPath }: { tena
                   <PhotoChoice selected={!folder.image} onClick={() => setFolder(folder.id, { image: undefined })} label="First activity’s photo">
                     <span className="text-center text-xs leading-tight text-muted">Auto</span>
                   </PhotoChoice>
+                  {folder.image && !photos.includes(folder.image) ? (
+                    <PhotoChoice selected onClick={() => undefined} label={isDataImage(folder.image) ? 'Your uploaded photo' : 'Your photo link'}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={folder.image} alt="" className="size-full object-cover" />
+                    </PhotoChoice>
+                  ) : null}
                   {photos.slice(0, 6).map((url) => (
                     <PhotoChoice key={url} selected={folder.image === url} onClick={() => setFolder(folder.id, { image: url })} label="Use this photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={url} alt="" className="size-full object-cover" />
                     </PhotoChoice>
                   ))}
+                  <button
+                    type="button"
+                    disabled={uploading === folder.id}
+                    onClick={() => {
+                      uploadFor.current = folder.id
+                      fileRef.current?.click()
+                    }}
+                    className="flex size-14 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-dashed border-line-strong text-muted transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <ImagePlus className="size-4" aria-hidden="true" />
+                    <span className="text-xs leading-none">{uploading === folder.id ? '…' : 'Upload'}</span>
+                  </button>
                 </div>
-                <Input
-                  size="sm"
-                  aria-label="Photo link"
-                  value={folder.image && !photos.includes(folder.image) ? folder.image : ''}
-                  placeholder="Or paste a photo link"
-                  onChange={(event) => setFolder(folder.id, { image: event.target.value.trim() || undefined })}
-                />
+                {isDataImage(folder.image) ? (
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    A photo uploaded from your device.
+                    <button type="button" className="font-medium text-danger hover:underline" onClick={() => setFolder(folder.id, { image: undefined })}>
+                      Remove it
+                    </button>
+                  </p>
+                ) : (
+                  <Input
+                    size="sm"
+                    aria-label="Photo link"
+                    value={folder.image && !photos.includes(folder.image) ? folder.image : ''}
+                    placeholder="Or paste a photo link"
+                    onChange={(event) => setFolder(folder.id, { image: event.target.value.trim() || undefined })}
+                  />
+                )}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -205,6 +258,18 @@ export function StorefrontFoldersCard({ tenant, activities, publicPath }: { tena
 
   return (
     <Card id="folders" className="scroll-mt-20">
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          void upload(event.target.files?.[0])
+          event.target.value = ''
+        }}
+      />
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <CardTitle className="flex items-center gap-2">
