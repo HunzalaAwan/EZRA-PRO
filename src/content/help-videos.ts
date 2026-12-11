@@ -111,6 +111,7 @@ export const HELP_VIDEOS: Record<string, HelpVideoEntry> = {
   '/dashboard/resources': { title: 'How Resources works', url: '' },
   '/dashboard/availability': { title: 'How Availability works', url: '' },
   '/dashboard/pricing': { title: 'How Pricing works', url: '' },
+  '/dashboard/memberships': { title: 'How Memberships works', url: '' },
 
   /* ---------- Grow ---------- */
   '/dashboard/analytics': {

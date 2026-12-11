@@ -5,6 +5,7 @@ import { getStorefront } from '@/lib/demo'
 import { getWorkspaceProfile } from '@/lib/workspace-profile'
 import { SITE } from '@/lib/site-config'
 import { FooterSignup } from '@/components/storefront/storefront-marketing'
+import { MembershipsFooterLink } from '@/components/storefront/membership-offers'
 import { cn, initials } from '@/lib/utils'
 import type { Tenant } from '@/types'
 import { Logo } from '@/components/marketing/logo'
@@ -210,6 +211,7 @@ export function StorefrontFooter({ tenant, className }: StorefrontFooterProps) {
                   </Link>
                 </li>
               ))}
+              <MembershipsFooterLink tenantSlug={tenant.slug} />
             </ul>
           </nav>
 

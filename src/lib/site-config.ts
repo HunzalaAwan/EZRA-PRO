@@ -218,6 +218,7 @@ export const DASHBOARD_NAV: DashboardNavSection[] = [
       { label: 'Resources', href: '/dashboard/resources', icon: 'Ship' },
       { label: 'Availability', href: '/dashboard/availability', icon: 'CalendarClock' },
       { label: 'Pricing', href: '/dashboard/pricing', icon: 'Tags' },
+      { label: 'Memberships', href: '/dashboard/memberships', icon: 'Repeat' },
     ],
   },
   {

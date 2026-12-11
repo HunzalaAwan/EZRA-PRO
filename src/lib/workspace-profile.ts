@@ -183,6 +183,7 @@ const RESTAURANT: WorkspaceProfile = {
     '/dashboard/rooms': '/dashboard/menu',
     '/dashboard/housekeeping': '/dashboard/orders',
     '/dashboard/rates': '/dashboard/hours',
+    '/dashboard/memberships': '/dashboard/orders',
   },
   overviewHint: 'orders',
 }
@@ -246,6 +247,7 @@ const HOTEL: WorkspaceProfile = {
     '/dashboard/availability': '/dashboard/rates',
     '/dashboard/floor': '/dashboard/orders',
     '/dashboard/reservations': '/dashboard/orders',
+    '/dashboard/memberships': '/dashboard/front-desk',
   },
   overviewHint: 'arrivals',
 }
