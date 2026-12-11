@@ -14,7 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { useStorefrontSettings } from '@/hooks/use-storefront-settings'
 import { ACTIVITY_KINDS, STOREFRONT_GROUPS, sharedKindOf } from '@/lib/activity-kinds'
-import type { StorefrontFolder } from '@/lib/storefront-settings'
+import { DEMO_FOLDERS, type StorefrontFolder } from '@/lib/storefront-settings'
 import { cn, pluralize } from '@/lib/utils'
 import type { ActivityKind, Tenant } from '@/types'
 
@@ -230,7 +230,19 @@ export function StorefrontFoldersCard({ tenant, activities, publicPath }: { tena
           <div className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center">
             <p className="text-sm text-muted">No folders yet. Start with one per kind of activity, or make your own.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Button size="sm" leftIcon={<Sparkles />} onClick={startByKind}>
+              {DEMO_FOLDERS[tenant.slug] ? (
+                <Button
+                  size="sm"
+                  leftIcon={<FolderTree />}
+                  onClick={() => {
+                    update({ folders: DEMO_FOLDERS[tenant.slug].map((folder) => ({ ...folder, activityIds: [...folder.activityIds] })), browse: 'folders' })
+                    toast.success('Example folders added', { description: 'Open the storefront to see them.' })
+                  }}
+                >
+                  Use the example folders
+                </Button>
+              ) : null}
+              <Button size="sm" variant={DEMO_FOLDERS[tenant.slug] ? 'secondary' : 'primary'} leftIcon={<Sparkles />} onClick={startByKind}>
                 One folder per kind
               </Button>
               <Button size="sm" variant="secondary" leftIcon={<Plus />} onClick={() => add(null)}>

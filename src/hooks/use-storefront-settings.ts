@@ -22,7 +22,7 @@ import type { VerticalKey } from '@/types'
    ========================================================================== */
 
 export function useStorefrontSettings(slug: string, vertical: VerticalKey) {
-  const defaults = React.useMemo(() => defaultStorefrontSettings(vertical), [vertical])
+  const defaults = React.useMemo(() => defaultStorefrontSettings(vertical, slug), [vertical, slug])
 
   const subscribe = React.useCallback((onChange: () => void) => {
     window.addEventListener('storage', onChange)

@@ -123,7 +123,51 @@ export const DESKTOP_LAYOUTS: { value: DesktopLayout; label: string; hint: strin
   { value: 'list', label: 'List', hint: 'One wide row each.' },
 ]
 
-export function defaultStorefrontSettings(vertical: VerticalKey): StorefrontSettings {
+/**
+ * Demo businesses that open on folders, so the layout can be seen without
+ * setting it up: Blue Horizon's activities, sorted the way a watersports
+ * business might, with folders inside folders. The day pass is left out on
+ * purpose, to show "More to book".
+ */
+export const DEMO_FOLDERS: Record<string, StorefrontFolder[]> = {
+  'blue-horizon': [
+    { id: 'demo_water', name: 'On the water', tagline: 'Snorkel, dive and sail the Maui coast.', parentId: null, activityIds: [] },
+    {
+      id: 'demo_snorkel',
+      name: 'Snorkel & dive',
+      tagline: 'Reefs, turtles and mantas, with gear and a guide.',
+      parentId: 'demo_water',
+      activityIds: ['act_molokini-crater-dawn-patrol', 'act_family-reef-snorkel', 'act_turtle-town-kayak-snorkel', 'act_night-manta-ray-dive', 'act_lanai-coast-snorkel-sail'],
+    },
+    {
+      id: 'demo_sails',
+      name: 'Sails & cruises',
+      tagline: 'Sunset sails and a day across the channel.',
+      parentId: 'demo_water',
+      activityIds: ['act_sunset-catamaran-sail-snorkel', 'act_molokai-channel-crossing'],
+    },
+    {
+      id: 'demo_rentals',
+      name: 'Rentals',
+      tagline: 'Take it out yourself, by the hour or the day.',
+      parentId: null,
+      activityIds: ['act_boat-rental', 'act_jet-ski-rental', 'act_kayak-sup-rental', 'act_e-bike-rental', 'act_island-jeep-rental'],
+    },
+    { id: 'demo_lessons', name: 'Lessons', tagline: 'Stand up on your first wave, or start the day on a board.', parentId: null, activityIds: ['act_beginner-surf-lesson', 'act_sunrise-sup-yoga'] },
+    { id: 'demo_thrills', name: 'Thrills', tagline: 'Fast, high and loud.', parentId: null, activityIds: ['act_jet-ski-safari', 'act_west-maui-parasail-flight'] },
+    { id: 'demo_land', name: 'On land', tagline: 'Ranch rides and the best of the island in a day.', parentId: null, activityIds: ['act_upcountry-horseback-ride', 'act_maui-bucket-list'] },
+    {
+      id: 'demo_private',
+      name: 'Private charters',
+      tagline: 'The whole boat, just for your group.',
+      parentId: null,
+      activityIds: ['act_private-catamaran-charter', 'act_private-sportfishing-charter'],
+    },
+  ],
+}
+
+export function defaultStorefrontSettings(vertical: VerticalKey, slug?: string): StorefrontSettings {
+  const demo = slug ? DEMO_FOLDERS[slug] : undefined
   return {
     version: 1,
     sections: {
@@ -141,8 +185,8 @@ export function defaultStorefrontSettings(vertical: VerticalKey): StorefrontSett
     mobileLayout: 'cards',
     desktopLayout: 'grid',
     brand: defaultBrand(),
-    browse: 'list',
-    folders: [],
+    browse: demo ? 'folders' : 'list',
+    folders: demo ? demo.map((folder) => ({ ...folder, activityIds: [...folder.activityIds] })) : [],
   }
 }
 
@@ -226,8 +270,9 @@ export function mergeStorefrontSettings(defaults: StorefrontSettings, raw: strin
       version: 1,
       sections: { ...defaults.sections, ...(parsed.sections ?? {}) },
       brand: { ...defaults.brand, ...(parsed.brand ?? {}) },
-      browse: parsed.browse === 'folders' ? 'folders' : 'list',
-      folders: cleanFolders(parsed.folders),
+      // Saved before folders existed: the business's defaults (a demo's example folders).
+      browse: parsed.browse === 'folders' || parsed.browse === 'list' ? parsed.browse : defaults.browse,
+      folders: Array.isArray(parsed.folders) ? cleanFolders(parsed.folders) : defaults.folders,
     }
   } catch {
     return defaults
