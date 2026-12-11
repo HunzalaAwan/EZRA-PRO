@@ -1,3 +1,4 @@
+import type { OperatingHours } from '@/lib/business-hours'
 import type {
   Activity,
   BusinessClosure,
@@ -843,11 +844,12 @@ export function requestErrors(activity: ErrorSource, request: TransferRequest, n
 export function transferTimesOn(
   activity: Activity,
   dateKey: string,
-  ctx: { nowIso?: string; closures?: BusinessClosure[]; holidays?: { country: string; enabled: boolean } | null } = {},
+  ctx: { nowIso?: string; closures?: BusinessClosure[]; holidays?: { country: string; enabled: boolean } | null; hours?: OperatingHours | null } = {},
 ): string[] {
   const days = expandDays(activity, dateKey, dateKey, {
     closures: ctx.closures ?? [],
     holidays: ctx.holidays ?? null,
+    hours: ctx.hours ?? null,
     ...(ctx.nowIso ? { bookable: { nowIso: ctx.nowIso } } : {}),
   })
   return [...new Set(days.flatMap((day) => day.slots.map((slot) => slot.time)))].sort()

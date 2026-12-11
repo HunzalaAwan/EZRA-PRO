@@ -3,6 +3,7 @@ import type { AvailabilityDay, AvailabilitySlot } from '@/components/storefront/
 import type { DepartureRowLite } from '@/components/dashboard/activities/activity-data'
 import { TODAY_KEY } from '@/lib/data/constants'
 import { holidaysBetween } from '@/lib/holidays'
+import { hoursOn, startsWithin, type OperatingHours } from '@/lib/business-hours'
 import { hasItems, rentalItemsOf, shortestRentalMs } from '@/lib/rental-items'
 import { extraSpotPriceOf, sellsExtraSpots, slotExtraSpotsOf, spotsPlanOf, usualSpotsOf } from '@/lib/extra-spots'
 import { fleetSize } from '@/lib/transfers'
@@ -49,11 +50,18 @@ export interface ScheduleContext {
   closures?: BusinessClosure[]
   /** Public holidays for the business's country, when switched on. */
   holidays?: { country: string; enabled: boolean } | null
+  /** The business's opening hours, when they limit bookings: times start only within them. */
+  hours?: OperatingHours | null
   /** Only what guests can book: from now plus the notice, up to the booking window. */
   bookable?: { nowIso: string; maxAdvanceDays?: number }
   /** One location only. Absent: every location the activity runs from. */
   locationId?: string
 }
+
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+/** What the business sets for every activity: closed days, public holidays and opening hours. */
+export type BusinessContext = Pick<ScheduleContext, 'closures' | 'holidays' | 'hours'>
 
 export interface ScheduledSlot {
   dateKey: string
@@ -83,8 +91,8 @@ export interface ScheduledDay {
   /** The season covering the day; null when none does. */
   scheduleId: string | null
   slots: ScheduledSlot[]
-  /** Why nothing runs, when the day was closed: by a change, a business closed day or a public holiday. */
-  closed?: { by: 'change' | 'closure' | 'holiday'; reason: string }
+  /** Why nothing runs, when the day was closed: by a change, a business closed day, a public holiday or the opening hours. */
+  closed?: { by: 'change' | 'closure' | 'holiday' | 'hours'; reason: string }
   /** A change touched this day: different times, an extra time, spots, or some times closed. */
   changed: boolean
   /** Passes: the tickets the day sells, shared by its time slots. */
@@ -481,6 +489,8 @@ export function expandDays(activity: ScheduleSource, fromKey: string, toKey: str
   }
 
   const closedBy = closedDaysBetween(firstKey, lastKey, ctx, activity.runsOnClosures)
+  // Opening hours that limit bookings: an activity that runs on closed days runs outside them too.
+  const businessHours = ctx.hours?.enabled && ctx.hours.limitBookings && !activity.runsOnClosures ? ctx.hours : null
   const changesByDay = new Map<string, ScheduleChange[]>()
   for (const change of changes) {
     for (const dateKey of change.dates ?? []) {
@@ -521,7 +531,9 @@ export function expandDays(activity: ScheduleSource, fromKey: string, toKey: str
   const cursor = dateOf(firstKey)
   for (let dateKey = firstKey; dateKey <= lastKey; cursor.setDate(cursor.getDate() + 1), dateKey = keyOf(cursor)) {
     const weekday = cursor.getDay()
-    const businessClosed = closedBy.get(dateKey)
+    const open = businessHours ? hoursOn(businessHours, dateKey) : undefined
+    const businessClosed =
+      closedBy.get(dateKey) ?? (open && open.hours === null ? { by: 'hours' as const, reason: open.source === 'regular' ? `Closed on ${WEEKDAY_NAMES[weekday]}s` : open.name ? (open.source === 'day' ? open.name : `${open.name}: closed`) : 'Closed that day' } : undefined)
     const dayChanges = changesByDay.get(dateKey)
     // The weekday's own spots (a private group: its size), when set: a change for the date still wins.
     const weekdaySpots = weekdaySpotsOf(activity, weekday)
@@ -592,7 +604,12 @@ export function expandDays(activity: ScheduleSource, fromKey: string, toKey: str
           changed = true
         }
       }
+      // Outside opening hours: the season's times go; a time added for this day on purpose stays.
+      if (open?.hours) {
+        for (const [time, own] of times) if (!own.change && !startsWithin(time, open.hours)) times.delete(time)
+      }
       if (times.size > 0) closed = undefined
+      else if (open?.hours && season && timesOf(season, weekday).length > 0 && !closed) closed = { by: 'hours', reason: 'Outside opening hours' }
 
       const slots: ScheduledSlot[] = []
       for (const time of [...times.keys()].sort()) {
@@ -635,8 +652,12 @@ export function expandSchedules(activity: ScheduleSource, fromKey: string, toKey
 }
 
 /** The schedule context from Settings → Booking flow. */
-export function scheduleContextOf(defaults: { closures?: BusinessClosure[]; holidays?: { country: string; enabled: boolean } }): Pick<ScheduleContext, 'closures' | 'holidays'> {
-  return { closures: defaults.closures ?? [], holidays: defaults.holidays ?? null }
+export function scheduleContextOf(defaults: {
+  closures?: BusinessClosure[]
+  holidays?: { country: string; enabled: boolean }
+  hours?: OperatingHours
+}): BusinessContext {
+  return { closures: defaults.closures ?? [], holidays: defaults.holidays ?? null, hours: defaults.hours?.enabled && defaults.hours.limitBookings ? defaults.hours : null }
 }
 
 /* ---------- ids for time slots that aren't seeded ---------- */
@@ -764,7 +785,7 @@ export function scheduleImpact<T extends { startsAt: string; booked: number; loc
   before: ScheduleSource,
   after: ScheduleSource,
   bookedSlots: T[],
-  ctx: Pick<ScheduleContext, 'closures' | 'holidays'> = {},
+  ctx: BusinessContext = {},
 ): T[] {
   const live = bookedSlots.filter((slot) => slot.booked > 0 && slot.status !== 'cancelled')
   if (live.length === 0) return []
@@ -900,7 +921,7 @@ export function describeSchedules(
 
 /* ---------- rebuilding a seeded day strip from the schedule ---------- */
 
-export interface RebuildContext extends Pick<ScheduleContext, 'closures' | 'holidays'> {
+export interface RebuildContext extends BusinessContext {
   /** The demo clock, local ISO. */
   nowIso: string
   /** Settings → Booking flow: how far ahead guests can book, in days. */
@@ -945,7 +966,7 @@ export function rebuildAvailabilityDays(seeded: Activity, editedActivity: Activi
   const lastExtra = windowEnd < horizonEnd ? windowEnd : horizonEnd
   const toKey = lastExtra > stripEnd ? lastExtra : stripEnd
   const primary = edited.locations[0]?.locationId ?? seeded.locations[0]?.locationId
-  const closures = { closures: ctx.closures, holidays: ctx.holidays }
+  const closures = { closures: ctx.closures, holidays: ctx.holidays, hours: ctx.hours }
   const delta = ctx.delta ?? {}
   const siteKey = (dateKey: string, locationId: string | undefined) => `${dateKey}|${locationId ?? primary ?? ''}`
 
@@ -1191,7 +1212,7 @@ export function rebuildScheduleRows(
   seeded: Activity,
   editedActivity: Activity,
   rows: DepartureRowLite[],
-  ctx: Pick<ScheduleContext, 'closures' | 'holidays'> & {
+  ctx: BusinessContext & {
     fromKey: string
     toKey: string
     /** Generated times before this (local ISO) are left out, unless booked. */
@@ -1204,7 +1225,7 @@ export function rebuildScheduleRows(
   const edited = withSeededSpots(seeded, editedActivity)
   const delta = ctx.delta ?? {}
   const primary = edited.locations[0]?.locationId ?? seeded.locations[0]?.locationId
-  const closures = { closures: ctx.closures, holidays: ctx.holidays }
+  const closures = { closures: ctx.closures, holidays: ctx.holidays, hours: ctx.hours }
   const plan = expandSchedules(edited, ctx.fromKey, ctx.toKey, closures)
   const legacy = new Set(expandSchedules(seeded, ctx.fromKey, ctx.toKey).map((slot) => matchKey(slot.dateKey, slot.time, slot.locationId ?? primary)))
   const byKey = new Map<string, DepartureRowLite>()

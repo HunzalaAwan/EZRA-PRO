@@ -19,7 +19,7 @@ import {
   shiftDayKey,
   slotExtraOf,
   slotId,
-  type ScheduleContext,
+  type ScheduleContext, type BusinessContext,
   type ScheduledSlot,
 } from '@/lib/activity-schedule'
 import { useActivityOverrides } from '@/hooks/use-pricing-override'
@@ -92,7 +92,7 @@ function rebuildActivity(
   events: CalendarEvent[],
   fromKey: string,
   toKey: string,
-  ctx: Pick<ScheduleContext, 'closures' | 'holidays'>,
+  ctx: BusinessContext,
   delta: Record<string, number>,
   /** The last day the server has seeded time slots for; absent: the whole range. */
   seededToKey?: string,
@@ -202,7 +202,7 @@ export function scheduleCalendarEvents(
   opts: {
     activities: Activity[]
     overrides: Record<string, ActivityOverride>
-    ctx: Pick<ScheduleContext, 'closures' | 'holidays'>
+    ctx: BusinessContext
     fromKey: string
     toKey: string
     delta: Record<string, number>

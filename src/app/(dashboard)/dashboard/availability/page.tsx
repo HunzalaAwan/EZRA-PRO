@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Availability',
-  description: 'Closed days for the whole business, and each activity’s schedule.',
+  description: 'Opening hours, closed days for the whole business, and each activity’s schedule.',
 }
 
 interface AvailabilityPageProps {

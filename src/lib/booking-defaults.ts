@@ -1,5 +1,6 @@
 import { DEFAULT_PAYMENT, policySummary } from '@/lib/booking-policy'
 import { DEFAULT_FEE_PAYER, cleanFeePayer, type FeePayer } from '@/lib/fees'
+import { DEFAULT_OPERATING_HOURS, cleanOperatingHours, type OperatingHours } from '@/lib/business-hours'
 import type { Activity, BusinessClosure, CancellationPolicy, GuestQuestion, PaymentTerms, RequestReason } from '@/types'
 
 /* ==========================================================================
@@ -72,6 +73,8 @@ export interface BookingDefaults {
   closures?: BusinessClosure[]
   /** Public holidays of a country close the business too, when switched on. */
   holidays?: { country: string; enabled: boolean }
+  /** Opening hours: the regular week, seasons and days of their own (Availability). */
+  hours: OperatingHours
   /** Who pays EZRA Pro's 4%: the business (guests pay the listed price) or the guest (a booking fee line at checkout). */
   feePayer: FeePayer
   /** The request forms, by why the guest asks. Missing: the default form. */
@@ -94,6 +97,7 @@ export const DEFAULT_BOOKING_DEFAULTS: BookingDefaults = {
   feePayer: DEFAULT_FEE_PAYER,
   requestForms: {},
   customForms: [],
+  hours: DEFAULT_OPERATING_HOURS,
 }
 
 /** Closed days as saved, without broken entries or dates that aren't day keys. */
@@ -162,6 +166,7 @@ export function normalizeDefaults(stored: Partial<BookingDefaults> | null | unde
     checkout: { ...base.checkout, ...stored.checkout },
     questions: Array.isArray(stored.questions) ? stored.questions : [],
     requestForms: cleanRequestForms(stored.requestForms),
+    hours: cleanOperatingHours(stored.hours),
     customForms: cleanCustomForms(stored.customForms),
     payment: { ...base.payment, ...stored.payment },
     cancellation: { ...base.cancellation, ...stored.cancellation },
