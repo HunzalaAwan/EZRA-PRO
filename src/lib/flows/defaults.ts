@@ -42,7 +42,7 @@ export interface FlowFromTemplateOptions {
  * owner's changes, and their audiences so a message aimed at one of them keeps it).
  */
 export function defaultFlows(nowIso: string, activities: FlowActivity[], templates: MessageTemplate[] = DEFAULT_TEMPLATES, audiences: Audience[] = []): Flow[] {
-  return BUILT_IN_KEYS.map((key) => {
+  return BUILT_IN_KEYS.map((key): Flow => {
     const template = templates.find((entry) => entry.key === key) ?? DEFAULT_TEMPLATES.find((entry) => entry.key === key)!
     const flow = flowFromTemplate(template, { nowIso, activities, audiences })
     // Only a "Paused: …" note is worth keeping on a built-in: it says why it isn't live.
