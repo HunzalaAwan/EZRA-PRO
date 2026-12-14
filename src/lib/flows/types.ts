@@ -93,7 +93,22 @@ export interface FlowTrigger {
   reach?: 'past_guests_of_activity' | 'audience' | 'booked_guests'
   /** reach = audience. */
   audienceId?: string
+  /** checkout_abandoned: the step they left at. Empty: any. */
+  stages?: CheckoutStage[]
+  /** checkout_abandoned: only checkouts for these services. Empty: any. */
+  activitySlugs?: string[]
+  /** checkout_abandoned: only checkouts worth at least this much, minor units. 0 or unset: any. */
+  minValue?: number
 }
+
+/**
+ * How far someone got before leaving checkout. A checkout is only known
+ * once they typed their email, so every stage has a way to reach them.
+ * details: gave their details but didn't go on to pay.
+ * payment: reached the payment step and left.
+ * declined: tried to pay and the card was declined.
+ */
+export type CheckoutStage = 'details' | 'payment' | 'declined'
 
 /* ---------- conditions (shared with audiences) ---------- */
 

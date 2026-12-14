@@ -252,6 +252,8 @@ export interface WorldAbandoned {
   partySize: number
   total: number
   abandonedAt: string
+  /** The step they left at: details, payment or declined. */
+  stage?: string
   status: string
   recoveredAt: string | null
 }
@@ -577,7 +579,7 @@ interface Entry {
   booking?: IBooking
   departure?: IDeparture
   /** Shown on the journey only (e.g. their last trip for "lapsed"). */
-  about?: { activityName: string }
+  about?: { activityName: string; partySize?: number; total?: number }
   /** What started it, in words. A function when it costs something to word. */
   text: string | (() => string)
   /** Re-entry key for per_booking. */
@@ -589,6 +591,9 @@ interface Entry {
 
 /** Most past guests or audience members one under-filled departure reaches. */
 const REACH_CAP = 150
+
+/** Where someone left checkout, for the journey: "Left the checkout for X at payment". */
+const STAGE_TEXT: Record<string, string> = { details: 'their details', payment: 'payment', declined: 'a declined card' }
 
 const SOURCE_TEXT: Record<string, string> = { popup: 'from the pop-up', footer: 'from the website footer', checkout: 'at checkout', walk_in: 'in person' }
 
@@ -748,16 +753,26 @@ function collectEntries(flow: Flow, world: FlowWorld, fromMs: number, toMs: numb
       break
     }
     case 'checkout_abandoned': {
+      const stages = trigger.stages ?? []
+      const only = trigger.activitySlugs ?? []
+      const minValue = trigger.minValue ?? 0
       for (const cart of world.data.abandoned) {
         const left = parseMs(cart.abandonedAt)
         if (left === null) continue
+        // Where they stopped, what they were booking and what it was worth.
+        if (stages.length > 0 && !stages.includes((cart.stage ?? 'payment') as (typeof stages)[number])) continue
+        if (only.length > 0 && !only.includes(cart.activitySlug)) continue
+        if (minValue > 0 && cart.total < minValue) continue
         const at = left + offset
         const guest = world.guests.get(cart.customerId)
         if (!guest || !inWindow(at)) continue
         // Came back and paid before the nudge was due: nothing to rescue.
         const recovered = parseMs(cart.recoveredAt)
         if (recovered !== null && recovered <= at) continue
-        entries.push({ at, guest, departure: world.departureById.get(cart.departureId), about: { activityName: cart.activityName }, text: `Left the checkout for ${cart.activityName}`, key: cart.id })
+        // The time they picked has already started: there's nothing left to finish.
+        const departure = world.departureById.get(cart.departureId)
+        if (departure && departure.startMs <= at) continue
+        entries.push({ at, guest, departure, about: { activityName: cart.activityName, partySize: cart.partySize, total: cart.total }, text: `Left the checkout for ${cart.activityName}${cart.stage ? ` at ${STAGE_TEXT[cart.stage] ?? cart.stage}` : ''}`, key: cart.id })
       }
       break
     }
@@ -1224,6 +1239,11 @@ export function simulate(flow: Flow, world: FlowWorld, opts: SimulateOptions = {
     if (flow.exit.onCancelled && subject && subject.cancelledMs !== null && subject.cancelledMs > from && subject.cancelledMs <= Math.min(to, nowMs)) {
       if (!best || subject.cancelledMs < best.at) best = { at: subject.cancelledMs, reason: 'the booking was cancelled' }
     }
+    // A left checkout has nothing to come back to once the time they picked starts.
+    const slot = flow.trigger.type === 'checkout_abandoned' && !subject ? j.entry.departure : undefined
+    if (slot && slot.startMs > from && slot.startMs <= Math.min(to, nowMs)) {
+      if (!best || slot.startMs < best.at) best = { at: slot.startMs, reason: 'the time they picked has started' }
+    }
     return best
   }
 
@@ -1262,11 +1282,12 @@ export function simulate(flow: Flow, world: FlowWorld, opts: SimulateOptions = {
       activity: b?.activityName ?? d?.activityName ?? j.entry.about?.activityName,
       date: startMs !== undefined ? dayText(startMs) : undefined,
       time: startMs !== undefined ? clockText(startMs) : undefined,
-      party: b ? `${b.partySize} ${b.partySize === 1 ? 'guest' : 'guests'}` : undefined,
+      party: b ? `${b.partySize} ${b.partySize === 1 ? 'guest' : 'guests'}` : j.entry.about?.partySize ? `${j.entry.about.partySize} ${j.entry.about.partySize === 1 ? 'guest' : 'guests'}` : undefined,
       reference: b?.reference,
       balance: b ? formatCurrency(Math.max(0, b.total - b.amountPaid), currency) : undefined,
       offer_code: j.code?.code,
       offer_percent: j.code ? `${j.code.percent}%` : undefined,
+      cart_total: j.entry.about?.total !== undefined ? formatCurrency(j.entry.about.total, currency) : undefined,
     }
   }
 

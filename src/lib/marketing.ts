@@ -58,11 +58,11 @@ export interface AudienceFilter {
   /**
    * Subscribed (the default, also for audiences saved before this existed):
    * only guests who agreed to hear from you on `consent`'s channel.
-   * Not subscribed: only guests who did NOT agree on that channel ('either'
-   * then means neither email nor texts). Everyone: consent is not checked.
+   * Not subscribed: only guests who agreed to neither email nor texts.
+   * Everyone: consent is not checked.
    */
   subscription?: AudienceSubscription
-  /** The channel `subscription` is about. Ignored for 'everyone'. */
+  /** The channel a subscribed audience needs. Ignored otherwise. */
   consent: 'email' | 'sms' | 'either'
   /**
    * Rule-builder audiences keep a copy of their rules here too, so anything
@@ -103,8 +103,8 @@ export const subscriptionOf = (target: AudienceTarget): AudienceSubscription => 
 export function passesSubscription(contact: Pick<MarketingContact, 'emailOptIn' | 'smsOptIn'>, filter: Pick<AudienceFilter, 'subscription' | 'consent'>): boolean {
   const subscription = filter.subscription ?? 'subscribed'
   if (subscription === 'everyone') return true
-  const agreed = filter.consent === 'email' ? contact.emailOptIn : filter.consent === 'sms' ? contact.smsOptIn : contact.emailOptIn || contact.smsOptIn
-  return subscription === 'subscribed' ? agreed : !agreed
+  if (subscription === 'not_subscribed') return !contact.emailOptIn && !contact.smsOptIn
+  return filter.consent === 'email' ? contact.emailOptIn : filter.consent === 'sms' ? contact.smsOptIn : contact.emailOptIn || contact.smsOptIn
 }
 
 export function defaultAudiences(homeCountry: string): Audience[] {
@@ -216,7 +216,7 @@ export function subscriptionLabel(target: AudienceTarget): string {
   const subscription = filter.subscription ?? 'subscribed'
   if (subscription === 'everyone') return 'Subscribed or not'
   if (subscription === 'subscribed') return filter.consent === 'either' ? '' : filter.consent === 'email' ? 'Email subscribers only' : 'Text subscribers only'
-  return filter.consent === 'either' ? 'Not subscribed' : filter.consent === 'email' ? 'Not subscribed to email' : 'Not subscribed to texts'
+  return 'Not subscribed'
 }
 
 /** What an audience with no checks holds: "Every subscribed guest". */

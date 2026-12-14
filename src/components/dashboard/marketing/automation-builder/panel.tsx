@@ -15,7 +15,7 @@ import { NumberInput } from '@/components/dashboard/marketing/number-input'
 import { defaultTrigger, placeholdersForFlow, triggerMeta } from '@/lib/flows/catalog'
 import { smsLength } from '@/lib/flows/check'
 import { describeTrigger } from '@/lib/flows/describe'
-import type { ActionStep, BranchStep, Condition, EmailStep, Flow, FlowStep, FlowTrigger, SmsStep, SplitStep, TriggerType, WaitStep } from '@/lib/flows/types'
+import type { ActionStep, BranchStep, CheckoutStage, Condition, EmailStep, Flow, FlowStep, FlowTrigger, SmsStep, SplitStep, TriggerType, WaitStep } from '@/lib/flows/types'
 import { cn } from '@/lib/utils'
 
 import { KIND_ICON, KIND_TONE, type Selection } from './canvas'
@@ -163,11 +163,83 @@ function TriggerFields({ flow, activities, onFlow }: PanelProps) {
         </Row>
       ) : null}
 
-      {activities.length > 1 ? (
+      {trigger.type === 'checkout_abandoned' ? (
+        <CheckoutFields trigger={trigger} activities={activities} stopsOnBooking={flow.exit.onBooked} onChange={setTrigger} />
+      ) : activities.length > 1 ? (
         <Row label="Activities">
           <ActivityPicker activities={activities} value={picked} onChange={setActivities} />
         </Row>
       ) : null}
+    </>
+  )
+}
+
+const CHECKOUT_STAGES: { value: CheckoutStage; label: string; help: string }[] = [
+  { value: 'details', label: 'At their details', help: 'Typed their name and email, didn’t go on to pay.' },
+  { value: 'payment', label: 'At payment', help: 'Reached the payment step and left.' },
+  { value: 'declined', label: 'After a declined card', help: 'Tried to pay and the card was declined.' },
+]
+
+/** A left checkout: where they stopped, what was in it and what it was worth. */
+function CheckoutFields({ trigger, activities, stopsOnBooking, onChange }: { trigger: FlowTrigger; activities: { slug: string; name: string }[]; stopsOnBooking: boolean; onChange: (next: FlowTrigger) => void }) {
+  const chosen = trigger.stages ?? []
+  const isOn = (stage: CheckoutStage) => chosen.length === 0 || chosen.includes(stage)
+  const toggle = (stage: CheckoutStage) => {
+    const current = chosen.length === 0 ? CHECKOUT_STAGES.map((entry) => entry.value) : chosen
+    const next = current.includes(stage) ? current.filter((entry) => entry !== stage) : [...current, stage]
+    // Keep at least one; every one ticked is stored as "any".
+    if (next.length === 0) return
+    onChange({ ...trigger, stages: next.length === CHECKOUT_STAGES.length ? [] : next })
+  }
+  const minValue = Math.round((trigger.minValue ?? 0) / 100)
+  return (
+    <>
+      <Row label="Where they left">
+        <ul className="flex list-none flex-col gap-1 p-0">
+          {CHECKOUT_STAGES.map((stage) => {
+            const on = isOn(stage.value)
+            return (
+              <li key={stage.value}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggle(stage.value)}
+                  className={cn('flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors', on ? 'border-primary bg-primary-soft/40' : 'border-line hover:bg-surface-sunken')}
+                >
+                  <span className={cn('mt-0.5 grid size-4 shrink-0 place-items-center rounded border', on ? 'border-primary bg-primary text-on-primary' : 'border-line-strong')}>
+                    {on ? <Check className="size-3" aria-hidden="true" /> : null}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-foreground">{stage.label}</span>
+                    <span className="block text-xs text-subtle">{stage.help}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="text-xs text-subtle">Only people who typed their email can be reached, so every step here is after the email field.</p>
+      </Row>
+
+      {activities.length > 1 ? (
+        <Row label="In their checkout">
+          <ActivityPicker activities={activities} value={trigger.activitySlugs ?? []} onChange={(activitySlugs) => onChange({ ...trigger, activitySlugs })} />
+        </Row>
+      ) : null}
+
+      <Row label="Checkout worth at least">
+        <div className="flex items-center gap-2 text-sm text-muted">
+          <NumberInput aria-label="Checkout worth at least" min={0} max={100000} className="w-28" value={minValue} onValueChange={(value) => onChange({ ...trigger, minValue: Math.max(0, Math.round(value)) * 100 })} />
+          {minValue > 0 ? 'or more' : 'any amount'}
+        </div>
+      </Row>
+
+      <p className="rounded-lg bg-surface-sunken px-3 py-2 text-xs text-muted">
+        {stopsOnBooking
+          ? 'Booking stops it straight away, so nobody who books gets the next email. It also stops when the time they picked starts.'
+          : 'Turn on “Stop when they book” in Settings, so nobody who books gets the next email. It already stops when the time they picked starts.'}
+      </p>
     </>
   )
 }
@@ -233,7 +305,7 @@ function SettingsFields({ flow, onFlow, onDelete }: PanelProps) {
         />
         <p className="text-xs text-subtle">{flow.purpose === 'marketing' ? 'Offers and news: only guests who agreed to marketing.' : 'Booking details: every guest it applies to.'}</p>
       </Row>
-      <SwitchRow label="Stop when they book again" checked={flow.exit.onBooked} onChange={(onBooked) => onFlow({ ...flow, exit: { ...flow.exit, onBooked } })} />
+      <SwitchRow label={flow.trigger.type === 'checkout_abandoned' ? 'Stop when they book' : 'Stop when they book again'} checked={flow.exit.onBooked} onChange={(onBooked) => onFlow({ ...flow, exit: { ...flow.exit, onBooked } })} />
       <SwitchRow label="Stop if the booking is cancelled" checked={flow.exit.onCancelled} onChange={(onCancelled) => onFlow({ ...flow, exit: { ...flow.exit, onCancelled } })} />
       <SwitchRow label="Hold messages during quiet hours" checked={flow.settings.quietHours} onChange={(quietHours) => onFlow({ ...flow, settings: { ...flow.settings, quietHours } })} />
       <Row label="Each guest can get it">

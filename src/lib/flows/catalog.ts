@@ -273,7 +273,7 @@ export const TRIGGERS: TriggerMeta[] = [
     offset: { label: 'after they leave', default: { amount: 1, unit: 'hours' }, units: ['minutes', 'hours', 'days'] },
     defaultPurpose: 'marketing',
     goal: 'recover',
-    help: 'Starts a set time after someone gives their email at checkout and leaves, for example a note that their spots are still open.',
+    help: 'Starts a set time after someone types their email at checkout and leaves without paying: at their details, at payment, or after a declined card. Pick the steps that count, the services and a minimum value. It stops on its own when they book or when the time they picked starts.',
   },
   {
     type: 'lapsed',
@@ -1093,6 +1093,8 @@ const P = {
   balance: { token: '{balance}', label: 'Balance owed', sample: '$120' },
   manage_link: { token: '{manage_link}', label: 'Manage booking link', sample: 'a link to manage their booking' },
   seats_left: { token: '{seats_left}', label: 'Spots left', sample: '4' },
+  checkout_link: { token: '{checkout_link}', label: 'Link back to their checkout', sample: 'a link that reopens their checkout with the same spots' },
+  cart_total: { token: '{cart_total}', label: 'Checkout total', sample: '$240' },
   offer_code: { token: '{offer_code}', label: 'Discount code', sample: 'THANKS-7QK2' },
   offer_percent: { token: '{offer_percent}', label: 'Discount %', sample: '10%' },
 } satisfies Record<string, FlowPlaceholder>
@@ -1121,7 +1123,7 @@ export function PLACEHOLDERS_FOR(
     if (opts.withBooking) list.push(P.meeting_point, P.party, P.reference, P.balance, P.manage_link)
   }
   // A left checkout still knows what they were booking.
-  else if (opts.trigger === 'checkout_abandoned') list.push(P.activity, P.date, P.time)
+  else if (opts.trigger === 'checkout_abandoned') list.push(P.activity, P.date, P.time, P.party, P.cart_total, P.checkout_link)
   list.push(P.book_link)
   if (opts.hasCode) list.push(P.offer_code, P.offer_percent)
   return list

@@ -47,7 +47,78 @@ export function defaultFlows(nowIso: string, activities: FlowActivity[], templat
     const flow = flowFromTemplate(template, { nowIso, activities, audiences })
     // Only a "Paused: …" note is worth keeping on a built-in: it says why it isn't live.
     return { ...flow, goal: BUILT_IN_GOAL[key], builtIn: true, history: flow.history.filter((entry) => entry.what.startsWith('Paused:')) }
+  }).concat(abandonedCheckoutFlow(nowIso))
+}
+
+/* --------------------------------------------------------------------------
+   Abandoned checkout — three emails, each only while they still haven't booked
+   -------------------------------------------------------------------------- */
+
+export const ABANDONED_CHECKOUT_FLOW_ID = 'flow_cart_recovery'
+
+/**
+ * Someone typed their email at checkout and left. An hour later: a reminder with a link back to the
+ * same checkout. A day on, if they still haven't booked: a code just for them. Two days after that,
+ * a last note. Booking at any point ends it (so no later email goes), and so does the time they
+ * picked starting.
+ */
+export function abandonedCheckoutFlow(nowIso: string): Flow {
+  const id = ABANDONED_CHECKOUT_FLOW_ID
+  const ids = idsFor(id)
+  const stillNotBooked = (yes: FlowStep[]): FlowStep => ({
+    id: ids.step(),
+    type: 'branch',
+    label: 'Still not booked?',
+    when: { match: 'all', conditions: [{ id: ids.condition(), field: 'flow.booked', op: 'no' }] },
+    yes,
+    no: [],
   })
+  const trigger: FlowTrigger = { type: 'checkout_abandoned', offset: { amount: 1, unit: 'hours' }, stages: [] }
+  const base = blankFlow({ trigger, purpose: 'booking', name: 'Abandoned checkout', nowIso, goal: 'recover' })
+
+  const steps: FlowStep[] = [
+    {
+      id: ids.step(),
+      type: 'email',
+      subject: 'Your spots on {activity} are still open',
+      preheader: 'Pick up right where you left off.',
+      body: 'Hi {first_name},\n\nYou were nearly done booking {activity} for {party} on {date} at {time}. We have kept your details, so it only takes a minute to finish.\n\nFinish your booking: {checkout_link}\n\nIf something got in the way, just reply to this email and we will help.\n\nSee you soon,\n{business}',
+    },
+    { id: ids.step(), type: 'wait', mode: 'for', duration: { amount: 1, unit: 'days' } },
+    stillNotBooked([
+      { id: ids.step(), type: 'action', action: 'give_code', code: { percent: 10, validDays: 3, prefix: 'COMEBACK' } },
+      {
+        id: ids.step(),
+        type: 'email',
+        subject: '{offer_percent} off to finish your booking',
+        preheader: 'Your code is good for 3 days.',
+        body: 'Hi {first_name},\n\nStill thinking about {activity} on {date}? Here is {offer_percent} off to help you decide. Use code {offer_code} at checkout in the next 3 days.\n\nFinish your booking: {checkout_link}\n\nSee you soon,\n{business}',
+      },
+    ]),
+    { id: ids.step(), type: 'wait', mode: 'for', duration: { amount: 2, unit: 'days' } },
+    stillNotBooked([
+      {
+        id: ids.step(),
+        type: 'email',
+        subject: 'Last reminder: {activity} on {date}',
+        preheader: 'Your code ends soon.',
+        body: 'Hi {first_name},\n\nThis is our last note about your booking for {activity} on {date} at {time}. Spots are limited, and your code {offer_code} ends soon.\n\nFinish your booking: {checkout_link}\n\nNot the right date? Pick another one here: {book_link}\n\nSee you soon,\n{business}',
+      },
+    ]),
+  ]
+
+  return {
+    ...base,
+    id,
+    description: 'Three emails to people who left checkout. Each one only goes if they still haven’t booked.',
+    status: 'live',
+    steps,
+    // Booking ends it straight away; leaving checkout again within a week doesn't start it over.
+    exit: { ...base.exit, onBooked: true, onCancelled: false },
+    settings: { ...base.settings, reentry: 'every', reentryDays: 7 },
+    builtIn: true,
+    history: [],
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -176,9 +247,9 @@ function audienceConditions(audience: Audience, make: (field: ConditionField, op
     if (filter.consent === 'email') out.push(make('guest.emailOptIn', 'yes'))
     if (filter.consent === 'sms') out.push(make('guest.smsOptIn', 'yes'))
   } else if (subscription === 'not_subscribed') {
-    // 'either' here means they said yes to neither.
-    if (filter.consent !== 'sms') out.push(make('guest.emailOptIn', 'no'))
-    if (filter.consent !== 'email') out.push(make('guest.smsOptIn', 'no'))
+    // They said yes to neither.
+    out.push(make('guest.emailOptIn', 'no'))
+    out.push(make('guest.smsOptIn', 'no'))
   }
   return out
 }

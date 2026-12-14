@@ -27,6 +27,9 @@ function read(slug: string) {
   }
 }
 
+/** What's saved right now, to check a large photo really went in. */
+export const readMembershipsRaw = read
+
 export function useMemberships(slug: string, todayKey: string) {
   const subscribe = React.useCallback((onChange: () => void) => {
     window.addEventListener('storage', onChange)

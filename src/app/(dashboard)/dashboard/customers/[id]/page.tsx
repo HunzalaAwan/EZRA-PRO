@@ -9,9 +9,11 @@ import {
   type CustomerPaymentMethod,
   type CustomerStats,
 } from '@/components/dashboard/customers/customer-detail'
+import { CustomerMemberships } from '@/components/dashboard/customers/customer-memberships'
 import {
   CHANNEL_LABELS,
   CURRENT_USER,
+  TODAY_KEY,
   getActivityById,
   getBookingsByCustomer,
   getCustomerById,
@@ -137,7 +139,9 @@ function toMethods(payments: Payment[]): CustomerPaymentMethod[] {
 }
 
 export default async function CustomerDetailPage({ params }: RouteProps) {
-  const { tenant } = await requireWorkspaceRoute('/dashboard/customers')
+  const { tenant, profile } = await requireWorkspaceRoute('/dashboard/customers')
+  // Businesses without the Memberships page (restaurants, hotels) don't show the card.
+  const sellsMemberships = !profile.redirects['/dashboard/memberships']
   const { id } = await params
   const customer = getCustomerById(id)
   if (!customer || customer.tenantId !== tenant.id) notFound()
@@ -191,6 +195,11 @@ export default async function CustomerDetailPage({ params }: RouteProps) {
         stats={stats}
         currency={tenant.currency}
         tagSuggestions={TAG_SUGGESTIONS}
+        membership={
+          sellsMemberships ? (
+            <CustomerMemberships tenantSlug={tenant.slug} todayKey={TODAY_KEY} currency={tenant.currency} customer={{ id: customer.id, email: customer.email, firstName: customer.firstName }} />
+          ) : undefined
+        }
         operator={{
           name: CURRENT_USER.name,
           title: CURRENT_USER.title,

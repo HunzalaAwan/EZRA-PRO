@@ -8,18 +8,18 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 import { useMemberships } from '@/hooks/use-memberships'
-import { covers, perkLabel, priceLabel } from '@/lib/memberships'
+import { covers, isListed, perkLabel, priceLabel } from '@/lib/memberships'
 import { formatCurrency } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
 /* ==========================================================================
    Where the storefront mentions memberships: a footer link while any plan
-   is on sale, and on an activity page the plans that include it.
+   is listed, and on a service's page the listed plans that include it.
    ========================================================================== */
 
 export function MembershipsFooterLink({ tenantSlug }: { tenantSlug: string }) {
   const { plans } = useMemberships(tenantSlug, '')
-  if (!plans.some((plan) => plan.active)) return null
+  if (!plans.some(isListed)) return null
   return (
     <li>
       <Link href={`/book/${tenantSlug}/memberships`} className="text-sm text-muted transition-colors hover:text-primary">
@@ -32,7 +32,7 @@ export function MembershipsFooterLink({ tenantSlug }: { tenantSlug: string }) {
 export function MemberOffer({ tenantSlug, activitySlug, currency, className }: { tenantSlug: string; activitySlug: string; currency: CurrencyCode; className?: string }) {
   const { plans } = useMemberships(tenantSlug, '')
   // Plans made for this activity first; an every-activity discount only when nothing more specific.
-  const mine = plans.filter((plan) => plan.active && covers(plan, activitySlug))
+  const mine = plans.filter((plan) => isListed(plan) && covers(plan, activitySlug))
   const specific = mine.filter((plan) => plan.activitySlugs.length > 0)
   const shown = (specific.length > 0 ? specific : mine).slice(0, 2)
   if (shown.length === 0) return null
@@ -117,7 +117,7 @@ export function CheckoutMembership({
         </>
       ) : (
         <p className="text-sm text-muted">
-          Members: this is included in your plan.{' '}
+          Members: your plan covers this or takes money off.{' '}
           <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => { setOpen(true); setEmail((current) => current || defaultEmail) }}>
             Use my membership
           </button>

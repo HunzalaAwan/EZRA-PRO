@@ -73,11 +73,7 @@ function subscriptionHelp(subscription: AudienceSubscription, consent: AudienceF
       : consent === 'email'
         ? 'Only guests who agreed to marketing emails. Best for email campaigns.'
         : 'Only guests who agreed to marketing texts. Best for text campaigns.'
-  return consent === 'either'
-    ? 'Guests who haven’t agreed to marketing emails or texts. Good for exporting, or for asking them to join at their next booking. Campaigns won’t reach them.'
-    : consent === 'email'
-      ? 'Guests who haven’t agreed to marketing emails. Some may have agreed to texts, and a text campaign can reach those.'
-      : 'Guests who haven’t agreed to marketing texts. Some may have agreed to emails, and an email campaign can reach those.'
+  return 'Guests who haven’t agreed to marketing emails or texts. Good for exporting, or for asking them to join at their next booking. Campaigns won’t reach them.'
 }
 
 /** "every guest who isn’t subscribed", mid-sentence. */
@@ -748,7 +744,7 @@ function AudienceEditor({
             </div>
             {size.count === 0 ? (
               <p className="mt-2 text-[0.8125rem] text-warning">
-                {subscription === 'everyone' || consent === 'either'
+                {subscription !== 'subscribed' || consent === 'either'
                   ? 'No one matches yet. Try loosening a check.'
                   : 'No one matches yet. Try loosening a check, or pick Email or text under Subscribed or not.'}
               </p>
@@ -813,7 +809,11 @@ function AudienceEditor({
                 <Segmented
                   label="Subscribed or not"
                   value={subscription}
-                  onValueChange={setSubscription}
+                  onValueChange={(value) => {
+                    setSubscription(value)
+                    // Not subscribed always means neither email nor texts.
+                    if (value === 'not_subscribed') setConsent('either')
+                  }}
                   className="self-start"
                   options={[
                     { value: 'subscribed', label: 'Subscribed', icon: UserCheck },
@@ -821,16 +821,16 @@ function AudienceEditor({
                     { value: 'everyone', label: 'Everyone', icon: Users },
                   ]}
                 />
-                {subscription !== 'everyone' ? (
+                {subscription === 'subscribed' ? (
                   <div className="flex flex-col gap-1.5">
-                    <p className="text-xs font-medium text-subtle">{subscription === 'subscribed' ? 'Agreed to' : 'Hasn’t agreed to'}</p>
+                    <p className="text-xs font-medium text-subtle">Agreed to</p>
                     <Segmented
-                      label={subscription === 'subscribed' ? 'Agreed to' : 'Hasn’t agreed to'}
+                      label="Agreed to"
                       value={consent}
                       onValueChange={setConsent}
                       className="self-start"
                       options={[
-                        { value: 'either', label: subscription === 'subscribed' ? 'Email or text' : 'Email and text' },
+                        { value: 'either', label: 'Email or text' },
                         { value: 'email', label: 'Email', icon: Mail },
                         { value: 'sms', label: 'Text', icon: MessageSquare },
                       ]}

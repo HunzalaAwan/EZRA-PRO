@@ -11,7 +11,7 @@ import {
   humanizeTokens,
   knowsBooking,
 } from './catalog'
-import type { BranchStep, Condition, ConditionGroup, Duration, Flow, FlowStep, FlowTrigger, WaitStep } from './types'
+import type { BranchStep, CheckoutStage, Condition, ConditionGroup, Duration, Flow, FlowStep, FlowTrigger, WaitStep } from './types'
 
 /* ==========================================================================
    Describe — every automation, step and rule as a plain sentence an owner
@@ -95,6 +95,13 @@ const quote = (text: string) => `“${text}”`
 
 /* ---------- triggers ---------- */
 
+/** "at their details", "at payment", "after a declined card". */
+export const CHECKOUT_STAGE_PHRASE: Record<CheckoutStage, string> = {
+  details: 'at their details',
+  payment: 'at payment',
+  declined: 'after a declined card',
+}
+
 const JOIN_SOURCE_PHRASE: Record<NonNullable<FlowTrigger['sources']>[number], string> = {
   popup: 'the pop-up on your website',
   footer: 'the form in your website footer',
@@ -147,8 +154,11 @@ function triggerText(trigger: FlowTrigger, activity: string): string {
       const sources = (trigger.sources ?? []).map((source) => JOIN_SOURCE_PHRASE[source])
       return sources.length > 0 && sources.length < 4 ? `Someone joins your list from ${joinWords(sources, 'or')}` : 'Someone joins your list'
     }
-    case 'checkout_abandoned':
-      return none ? 'Someone leaves checkout without booking' : `${span} after someone leaves checkout without booking`
+    case 'checkout_abandoned': {
+      const stages = (trigger.stages ?? []).map((stage) => CHECKOUT_STAGE_PHRASE[stage])
+      const where = stages.length > 0 && stages.length < 3 ? ` ${joinWords(stages, 'or')}` : ' without booking'
+      return none ? `Someone leaves checkout${where}` : `${span} after someone leaves checkout${where}`
+    }
     case 'lapsed':
       return `A guest hasn’t booked for ${none ? 'a while' : span}`
     case 'became_vip':

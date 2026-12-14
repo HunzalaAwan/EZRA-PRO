@@ -9,7 +9,7 @@ import type { Activity, Customer, Departure, Tenant } from '@/types'
    same on every load and every operator has a realistic queue to work.
    ========================================================================== */
 
-export type AbandonedStage = 'details' | 'payment'
+export type AbandonedStage = 'details' | 'payment' | 'declined'
 export type AbandonedStatus = 'open' | 'reminded' | 'recovered' | 'expired'
 export type AbandonedDevice = 'phone' | 'desktop'
 export type AbandonedSource = 'storefront' | 'widget' | 'google'
@@ -48,6 +48,7 @@ export const ABANDONED_STATUS_META: Record<AbandonedStatus, { label: string; ton
 export const ABANDONED_STAGE_LABEL: Record<AbandonedStage, string> = {
   details: 'Left at details',
   payment: 'Left at payment',
+  declined: 'Left at card declined',
 }
 
 const hash = (value: string) => [...value].reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7)
@@ -129,7 +130,8 @@ export function getAbandonedCheckouts(tenant: Tenant): AbandonedCheckout[] {
       partySize,
       total,
       stage: rngWeighted(rng, [
-        ['payment', 6],
+        ['payment', 5],
+        ['declined', 1],
         ['details', 4],
       ]),
       device: rngWeighted(rng, [

@@ -79,7 +79,7 @@ import { CheckoutOptIn, useCheckoutOptIn } from '@/components/storefront/storefr
 import type { RentalMode } from '@/lib/activity-kinds'
 import { usePricing } from '@/hooks/use-pricing'
 import { useMemberships } from '@/hooks/use-memberships'
-import { covers, findMembership } from '@/lib/memberships'
+import { appliesTo, findMembership } from '@/lib/memberships'
 import { CheckoutMembership } from '@/components/storefront/membership-offers'
 import { recordBooking, seatDeltas, withLedger } from '@/lib/booking-ledger'
 import { useBookingLedger } from '@/hooks/use-booking-ledger'
@@ -690,7 +690,7 @@ export function CheckoutFlow({
   const itemsSubtotal = [...quote.ticketLines, ...quote.addOnLines].reduce((sum, line) => sum + line.total, 0)
   /* ---------- a membership pays first: its bookings, unlimited or its discount, on the tickets ---------- */
   const memberships = useMemberships(tenant.slug, todayKey)
-  const membershipHere = memberships.plans.some((plan) => covers(plan, activity.slug)) && memberships.members.length > 0
+  const membershipHere = memberships.plans.some((plan) => appliesTo(plan, activity.slug)) && memberships.members.length > 0
   const [memberEmail, setMemberEmail] = React.useState<string | null>(null)
   const ticketSubtotal = quote.ticketLines.reduce((sum, line) => sum + line.total, 0)
   const memberMatch = memberEmail ? findMembership(memberships.members, memberships.plans, memberEmail, todayKey, { activitySlug: activity.slug, party: Math.max(1, quote.party), ticketSubtotal }) : null

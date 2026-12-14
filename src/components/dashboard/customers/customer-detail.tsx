@@ -158,6 +158,8 @@ export interface CustomerDetailProps {
   currency: CurrencyCode
   tagSuggestions: string[]
   operator: { name: string; title: string; avatarUrl?: string }
+  /** Their memberships, at the top of the side rail, when the business sells plans. */
+  membership?: React.ReactNode
   className?: string
 }
 
@@ -266,6 +268,7 @@ export function CustomerDetail({
   currency,
   tagSuggestions,
   operator,
+  membership,
   className,
 }: CustomerDetailProps) {
   /* Refunds issued from this profile, layered over the server entries. */
@@ -769,6 +772,8 @@ export function CustomerDetail({
 
         {/* ---- side rail ---- */}
         <div className="space-y-5">
+          {membership}
+
           {/* reviews */}
           <Card>
             <CardHeader>

@@ -181,6 +181,7 @@ function cachedWorld(tenantId: string, nowIso?: string): Cached {
       partySize: cart.partySize,
       total: cart.total,
       abandonedAt: cart.abandonedAt,
+      stage: cart.stage,
       status: cart.status,
       recoveredAt: cart.recoveredAt,
     })),

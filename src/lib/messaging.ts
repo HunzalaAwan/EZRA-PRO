@@ -259,16 +259,6 @@ export const DEFAULT_TEMPLATES: MessageTemplate[] = [
     timing: { when: 'before', hours: 168 },
     enabled: false,
   },
-  {
-    key: 'cart_recovery',
-    name: 'Unfinished booking',
-    purpose: 'For guests who started checkout and left, one hour later.',
-    channel: 'email',
-    subject: 'Your spots on {activity} are still open',
-    body: 'Hi {first_name}, you were a step away from booking {activity} on {date}. Spots are still open. Pick up where you left off: {manage_link}',
-    timing: { when: 'after', hours: 1 },
-    enabled: true,
-  },
   /* ---------- growth: marketing that brings guests back ---------- */
   {
     key: 'welcome',
@@ -407,6 +397,8 @@ export interface MessageContext {
   offer_code?: string
   offer_percent?: string
   book_link?: string
+  /** A left checkout: what it came to. */
+  cart_total?: string
   /** Cancellations: "We have refunded $120 to your card." */
   refund_line?: string
 }

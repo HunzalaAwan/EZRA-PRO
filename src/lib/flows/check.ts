@@ -88,6 +88,7 @@ export function smsLength(text: string): SmsLength {
 const FILLED_LENGTH: Record<string, string> = {
   '{book_link}': 'https://ezra.link/b/abc123',
   '{manage_link}': 'https://ezra.link/m/abc123',
+  '{checkout_link}': 'https://ezra.link/c/abc123',
 }
 
 /** A text as it would go out: details filled with typical values, plus the opt-out line marketing texts carry. */

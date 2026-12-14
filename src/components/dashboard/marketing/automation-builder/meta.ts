@@ -1,5 +1,5 @@
 import { humanizeTokens, newId, triggerMeta } from '@/lib/flows/catalog'
-import { describeGroup, describeTrigger, describeWait, durationLabel, type DescribeLookups } from '@/lib/flows/describe'
+import { CHECKOUT_STAGE_PHRASE, describeGroup, describeTrigger, describeWait, durationLabel, joinWords, type DescribeLookups } from '@/lib/flows/describe'
 import type { ActionStep, BranchStep, Condition, ConditionGroup, Flow, FlowAction, FlowStep, FlowStepType, FlowTrigger, TriggerType } from '@/lib/flows/types'
 
 /* ==========================================================================
@@ -47,6 +47,10 @@ export function triggerTitle(trigger: FlowTrigger, lookups?: DescribeLookups): s
   if (choice.after && trigger.offset) {
     if (trigger.offset.amount === 0) return choice.label
     const base = `${durationLabel(trigger.offset)} ${choice.after}`
+    if (trigger.type === 'checkout_abandoned') {
+      const stages = (trigger.stages ?? []).map((stage) => CHECKOUT_STAGE_PHRASE[stage])
+      return stages.length > 0 && stages.length < 3 ? `${base} ${joinWords(stages, 'or')}` : base
+    }
     return trigger.type === 'low_fill' ? `${base}, if under ${trigger.fillBelow ?? 50}% booked` : base
   }
   return choice.label

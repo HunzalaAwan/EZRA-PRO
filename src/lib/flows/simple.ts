@@ -193,7 +193,10 @@ export function toSimple(flow: Flow): SimpleAutomation | null {
 
   // Only an activity list is shown; any other "who can enter" stays as it is, untouched.
   const activityCondition = flow.who.conditions.find((condition) => ACTIVITY_FIELDS.includes(condition.field) && condition.op === 'any_of')
-  const activities = Array.isArray(activityCondition?.value) ? (activityCondition.value as string[]) : []
+  const activities =
+    flow.trigger.type === 'checkout_abandoned'
+      ? [...(flow.trigger.activitySlugs ?? [])]
+      : Array.isArray(activityCondition?.value) ? (activityCondition.value as string[]) : []
 
   return { trigger: flow.trigger, activities, discount, messages, sendAt }
 }
@@ -232,6 +235,11 @@ export function applySimple(flow: Flow, simple: SimpleAutomation): Flow {
       }
       steps.push(branch)
     }
+  }
+
+  // A left checkout keeps its activities on the trigger: there is no booking or past visit to match.
+  if (simple.trigger.type === 'checkout_abandoned') {
+    return { ...flow, trigger: { ...simple.trigger, activitySlugs: [...simple.activities] }, steps }
   }
 
   const booking = triggerMeta(simple.trigger.type).subject === 'booking'

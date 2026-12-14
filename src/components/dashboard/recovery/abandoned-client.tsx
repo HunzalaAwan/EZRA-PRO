@@ -20,7 +20,7 @@ import {
 import { ACTIVITY_COLOR_VAR } from '@/components/charts/chart-container'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { DataTable, type DataTableColumn, type DataTableSort } from '@/components/ui/data-table'
 import {
   DropdownMenu,
@@ -41,6 +41,7 @@ import {
   type AbandonedCheckout,
   type AbandonedStatus,
 } from '@/lib/data/abandoned'
+import { RecoveryAutomationCard } from './recovery-automation-card'
 import { cn, formatCurrency, formatDateShort, formatNumber, formatRelative, formatTime } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
@@ -77,11 +78,12 @@ export interface AbandonedClientProps {
   rows: AbandonedCheckout[]
   currency: CurrencyCode
   nowIso: string
-  recoveryDelayMinutes: number
+  tenant: { id: string; slug: string }
+  activities: { slug: string; name: string }[]
   recoveryDiscountPercent: number
 }
 
-export function AbandonedClient({ rows: initialRows, currency, nowIso, recoveryDelayMinutes, recoveryDiscountPercent }: AbandonedClientProps) {
+export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, activities, recoveryDiscountPercent }: AbandonedClientProps) {
   const now = React.useMemo(() => new Date(nowIso), [nowIso])
   const [rows, setRows] = React.useState(initialRows)
   const [filter, setFilter] = React.useState<Filter>('all')
@@ -491,38 +493,7 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, recoveryD
         </Card>
 
         {/* ---------- automation ---------- */}
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-sm">Automatic recovery</CardTitle>
-            <CardDescription>What happens to every unfinished booking without you.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4 text-[0.8125rem] text-muted">
-            <ol className="flex flex-col gap-3">
-              <li className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-sunken text-xs text-foreground tabular-nums">1</span>
-                <span>
-                  <span className="text-foreground">{recoveryDelayMinutes} minutes</span> after a booking is left unfinished, an email with the link back to their spots.
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-sunken text-xs text-foreground tabular-nums">2</span>
-                <span>
-                  The next morning, a second email with <span className="text-foreground">{recoveryDiscountPercent}% off</span> if the time slot still has spots.
-                </span>
-              </li>
-              <li className="flex gap-3">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-sunken text-xs text-foreground tabular-nums">3</span>
-                <span>Then it stops. Held spots go back on sale when the time slot is 24 hours out.</span>
-              </li>
-            </ol>
-            <p className="text-xs text-subtle">
-              Reminders only go to guests who typed an email before they left. Nothing is sent to anyone who has already paid.
-            </p>
-            <Button asChild variant="outline" size="sm" className="self-start">
-              <Link href="/dashboard/settings/booking">Change the timing</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <RecoveryAutomationCard tenant={tenant} nowIso={nowIso} activities={activities} />
       </div>
     </div>
   )
