@@ -55,7 +55,14 @@ export interface AudienceFilter {
   minSpend?: number
   countries: string[]
   tags: string[]
-  /** Only guests who agreed to hear from you on this channel. */
+  /**
+   * Subscribed (the default, also for audiences saved before this existed):
+   * only guests who agreed to hear from you on `consent`'s channel.
+   * Not subscribed: only guests who did NOT agree on that channel ('either'
+   * then means neither email nor texts). Everyone: consent is not checked.
+   */
+  subscription?: AudienceSubscription
+  /** The channel `subscription` is about. Ignored for 'everyone'. */
   consent: 'email' | 'sms' | 'either'
   /**
    * Rule-builder audiences keep a copy of their rules here too, so anything
@@ -86,11 +93,37 @@ const rulesOf = (target: AudienceTarget): ConditionGroup | undefined => ('filter
 /** Does this audience use the rule builder? */
 export const hasAudienceRules = (target: AudienceTarget) => rulesOf(target) !== undefined
 
+export type AudienceSubscription = 'subscribed' | 'not_subscribed' | 'everyone'
+
 export const EMPTY_FILTER: AudienceFilter = { segments: [], activitySlugs: [], countries: [], tags: [], consent: 'either' }
+
+export const subscriptionOf = (target: AudienceTarget): AudienceSubscription => filterOf(target).subscription ?? 'subscribed'
+
+/** Does this guest pass the audience's subscribed / not subscribed choice? */
+export function passesSubscription(contact: Pick<MarketingContact, 'emailOptIn' | 'smsOptIn'>, filter: Pick<AudienceFilter, 'subscription' | 'consent'>): boolean {
+  const subscription = filter.subscription ?? 'subscribed'
+  if (subscription === 'everyone') return true
+  const agreed = filter.consent === 'email' ? contact.emailOptIn : filter.consent === 'sms' ? contact.smsOptIn : contact.emailOptIn || contact.smsOptIn
+  return subscription === 'subscribed' ? agreed : !agreed
+}
 
 export function defaultAudiences(homeCountry: string): Audience[] {
   return [
     { id: 'aud_all', name: 'Everyone subscribed', description: 'Every guest who said yes to email or texts.', filter: EMPTY_FILTER, builtIn: true },
+    {
+      id: 'aud_not_subscribed',
+      name: 'Not subscribed',
+      description: 'Guests who haven’t said yes to email or texts. Ask them at their next booking, or export the list.',
+      filter: { ...EMPTY_FILTER, subscription: 'not_subscribed' },
+      builtIn: true,
+    },
+    {
+      id: 'aud_everyone',
+      name: 'All guests',
+      description: 'Everyone on your guest list, subscribed or not. Marketing still only goes to those who said yes.',
+      filter: { ...EMPTY_FILTER, subscription: 'everyone' },
+      builtIn: true,
+    },
     { id: 'aud_new', name: 'First-timers', description: 'Booked once. The best time to win a second booking.', filter: { ...EMPTY_FILTER, segments: ['new'] }, builtIn: true },
     { id: 'aud_repeat', name: 'Repeat guests', description: 'Two bookings or more.', filter: { ...EMPTY_FILTER, minBookings: 2 }, builtIn: true },
     { id: 'aud_vip', name: 'VIPs', description: 'Your biggest spenders.', filter: { ...EMPTY_FILTER, segments: ['vip'] }, builtIn: true },
@@ -111,15 +144,15 @@ export interface AudienceOptions {
 }
 
 /**
- * Is this guest in the audience? Consent comes first, always. Rule-builder
- * audiences then check their rules with the same facts automations use;
- * older ones (and the ready-made ones) use the fixed filter.
+ * Is this guest in the audience? The subscribed / not subscribed choice
+ * comes first. Rule-builder audiences then check their rules with the same
+ * facts automations use; older ones (and the ready-made ones) use the fixed
+ * filter. Being in an audience is not consent: campaigns and marketing
+ * automations still only send to guests who agreed on that channel.
  */
 export function matchesAudience(contact: MarketingContact, target: AudienceTarget, nowIso: string, options: AudienceOptions = {}): boolean {
   const filter = filterOf(target)
-  if (filter.consent === 'email' && !contact.emailOptIn) return false
-  if (filter.consent === 'sms' && !contact.smsOptIn) return false
-  if (filter.consent === 'either' && !contact.emailOptIn && !contact.smsOptIn) return false
+  if (!passesSubscription(contact, filter)) return false
   const rules = rulesOf(target)
   if (rules) {
     const hasUpcomingTrip = Boolean(contact.nextTripAt) && new Date(contact.nextTripAt!).getTime() > new Date(nowIso).getTime()
@@ -147,6 +180,8 @@ export function audienceSize(contacts: MarketingContact[], target: AudienceTarge
     count: members.length,
     email: members.filter((contact) => contact.emailOptIn).length,
     sms: members.filter((contact) => contact.smsOptIn).length,
+    /** Said yes to neither email nor texts. */
+    notSubscribed: members.filter((contact) => !contact.emailOptIn && !contact.smsOptIn).length,
   }
 }
 
@@ -171,6 +206,25 @@ export function filterToRules(filter: AudienceFilter): ConditionGroup {
 
 export const CONSENT_LABEL: Record<AudienceFilter['consent'], string> = { either: 'Email or text', email: 'Email only', sms: 'Text only' }
 
+/**
+ * Who the audience takes, in a few words, for lists: '' for the usual
+ * "subscribed by email or text", else "Email subscribers only", "Not
+ * subscribed to texts", "Subscribed or not".
+ */
+export function subscriptionLabel(target: AudienceTarget): string {
+  const filter = filterOf(target)
+  const subscription = filter.subscription ?? 'subscribed'
+  if (subscription === 'everyone') return 'Subscribed or not'
+  if (subscription === 'subscribed') return filter.consent === 'either' ? '' : filter.consent === 'email' ? 'Email subscribers only' : 'Text subscribers only'
+  return filter.consent === 'either' ? 'Not subscribed' : filter.consent === 'email' ? 'Not subscribed to email' : 'Not subscribed to texts'
+}
+
+/** What an audience with no checks holds: "Every subscribed guest". */
+export function everyoneText(target: AudienceTarget): string {
+  const subscription = subscriptionOf(target)
+  return subscription === 'everyone' ? 'Every guest' : subscription === 'not_subscribed' ? 'Every guest who isn’t subscribed' : 'Every subscribed guest'
+}
+
 /** A plain-English line for the rules, for lists and previews. Money shows in `currency` when given. */
 export function describeFilter(filter: AudienceFilter, activityName: (slug: string) => string, currency?: CurrencyCode): string {
   const parts: string[] = []
@@ -181,8 +235,9 @@ export function describeFilter(filter: AudienceFilter, activityName: (slug: stri
   if (filter.minSpend) parts.push(`spent ${currency ? formatCurrency(filter.minSpend * 100, currency) : filter.minSpend}+`)
   if (filter.countries.length > 0) parts.push(`from ${filter.countries.join(', ')}`)
   if (filter.tags.length > 0) parts.push(`tagged ${filter.tags.join(', ')}`)
-  if (filter.consent !== 'either') parts.push(filter.consent === 'email' ? 'email subscribers' : 'text subscribers')
-  return parts.length > 0 ? parts.join(' · ') : 'Every subscribed guest'
+  const reach = subscriptionLabel(filter)
+  if (reach) parts.push(reach.toLowerCase())
+  return parts.length > 0 ? parts.join(' · ') : everyoneText(filter)
 }
 
 /**
@@ -192,10 +247,12 @@ export function describeFilter(filter: AudienceFilter, activityName: (slug: stri
  */
 export function describeAudienceRules(target: AudienceTarget, lookups: { activities?: { slug: string; name: string }[]; currency?: CurrencyCode } = {}): string {
   const rules = rulesOf(target)
-  if (rules) return describeGroup(rules, lookups, 'Every subscribed guest')
+  if (rules) return describeGroup(rules, lookups, everyoneText(target))
   const filter = filterOf(target)
   const activityName = (slug: string) => lookups.activities?.find((activity) => activity.slug === slug)?.name ?? slug
-  return describeFilter({ ...filter, consent: 'either' }, activityName, lookups.currency)
+  // Subscribed or not is left to the caller, except in the no-checks wording ("Every guest who isn’t subscribed").
+  const text = describeFilter({ ...filter, consent: 'either', subscription: undefined }, activityName, lookups.currency)
+  return text === everyoneText(EMPTY_FILTER) ? everyoneText(filter) : text
 }
 
 export const SEGMENT_LABEL: Record<Customer['segment'], string> = { new: 'First-timers', returning: 'Returning', vip: 'VIP', lapsed: 'Lapsed' }

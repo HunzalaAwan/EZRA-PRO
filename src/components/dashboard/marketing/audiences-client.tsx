@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check, Copy, Download, Eye, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Trash2, UserCheck, UserPlus, Users, X } from 'lucide-react'
+import { Check, Copy, Download, Eye, Mail, MessageSquare, MoreHorizontal, Pencil, Plus, Trash2, UserCheck, UserPlus, UserX, Users, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,14 +26,16 @@ import type { MarketingData } from '@/lib/data/guest-marketing'
 import { describeCondition } from '@/lib/flows/describe'
 import type { ConditionGroup, Flow } from '@/lib/flows/types'
 import {
-  CONSENT_LABEL,
   EMPTY_FILTER,
   audienceSize,
   describeAudienceRules,
   describeFilter,
+  everyoneText,
   filterToRules,
+  subscriptionLabel,
   type Audience,
   type AudienceFilter,
+  type AudienceSubscription,
   type Campaign,
   type MarketingContact,
 } from '@/lib/marketing'
@@ -42,10 +44,13 @@ import type { CurrencyCode, Tenant } from '@/types'
 
 /* ==========================================================================
    AUDIENCES
-   Who a campaign or automation goes to. Six ready-made groups, plus your
-   own built from the same plain rules automations use ("Number of
-   bookings is at least 2", "Country is any of Australia"). Counts and the
-   guest list update as you change a rule.
+   Who a campaign or automation goes to. Ready-made groups, plus your own
+   built from the same plain rules automations use ("Number of bookings is
+   at least 2", "Country is any of Australia"). Each audience takes
+   subscribed guests, guests who aren't subscribed, or everyone, and every
+   check works for all three. Counts and the guest list update as you go.
+   Being in an audience is not consent: campaigns and marketing automations
+   still only send to guests who said yes on that channel.
    ========================================================================== */
 
 type Lookups = { activities: { slug: string; name: string }[]; currency: CurrencyCode }
@@ -59,11 +64,24 @@ const n = (value: number) => value.toLocaleString('en-US')
 const plural = (count: number, one: string, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`
 const newAudienceId = () => `aud_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-const CONSENT_HELP: Record<AudienceFilter['consent'], string> = {
-  either: 'Guests who agreed to marketing emails, texts or both.',
-  email: 'Only guests who agreed to marketing emails. Best for email campaigns.',
-  sms: 'Only guests who agreed to marketing texts. Best for text campaigns.',
+/** What the subscribed / not subscribed choice means, under the controls. */
+function subscriptionHelp(subscription: AudienceSubscription, consent: AudienceFilter['consent']): string {
+  if (subscription === 'everyone') return 'Every guest on your list, whether they agreed to marketing or not. Campaigns and marketing automations still only reach the ones who said yes.'
+  if (subscription === 'subscribed')
+    return consent === 'either'
+      ? 'Guests who agreed to marketing emails, texts or both.'
+      : consent === 'email'
+        ? 'Only guests who agreed to marketing emails. Best for email campaigns.'
+        : 'Only guests who agreed to marketing texts. Best for text campaigns.'
+  return consent === 'either'
+    ? 'Guests who haven’t agreed to marketing emails or texts. Good for exporting, or for asking them to join at their next booking. Campaigns won’t reach them.'
+    : consent === 'email'
+      ? 'Guests who haven’t agreed to marketing emails. Some may have agreed to texts, and a text campaign can reach those.'
+      : 'Guests who haven’t agreed to marketing texts. Some may have agreed to emails, and an email campaign can reach those.'
 }
+
+/** "every guest who isn’t subscribed", mid-sentence. */
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 const SOURCE_LABEL: Record<Signup['source'], string> = { popup: 'Pop-up', footer: 'Footer', checkout: 'Checkout' }
 
@@ -203,7 +221,7 @@ export function AudiencesClient({ tenant: tenantRecord, nowIso, data }: { tenant
           accent="bookings"
           icon={UserCheck}
           countUp={false}
-          stat={{ label: 'Subscribed', value: stats.subscribed, format: 'number', hint: 'Guests who agreed to marketing by email, text or both. Only they can be in an audience.' }}
+          stat={{ label: 'Subscribed', value: stats.subscribed, format: 'number', hint: 'Guests who agreed to marketing by email, text or both. Only they get your campaigns and marketing automations.' }}
           footer={<span>{stats.guests > 0 ? Math.round((stats.subscribed / stats.guests) * 100) : 0}% of your guests</span>}
         />
         <StatCard
@@ -231,7 +249,7 @@ export function AudiencesClient({ tenant: tenantRecord, nowIso, data }: { tenant
             </h2>
             <p className="mt-0.5 text-sm text-subtle">
               {plural(rows.length - own, 'ready-made audience')}
-              {own > 0 ? ` and ${n(own)} of your own` : ''}. Only subscribed guests are counted, and anyone who unsubscribes leaves every audience.
+              {own > 0 ? ` and ${n(own)} of your own` : ''}. Each takes subscribed guests, guests who aren’t subscribed, or both. Marketing only ever goes to guests who said yes.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -262,7 +280,7 @@ export function AudiencesClient({ tenant: tenantRecord, nowIso, data }: { tenant
               {shown.map(({ audience, size, summary }) => (
                 <li key={audience.id} className="flex flex-col gap-3 px-4 py-4">
                   <div className="flex items-start gap-3">
-                    <AudienceTitle audience={audience} summary={summary} consent={audience.filter.consent} onOpen={rowActions(audience).onOpen} />
+                    <AudienceTitle audience={audience} summary={summary} showReach onOpen={rowActions(audience).onOpen} />
                     <AudienceMenu audience={audience} {...rowActions(audience)} />
                   </div>
                   <dl className="grid grid-cols-3 gap-3 text-xs">
@@ -306,7 +324,7 @@ export function AudiencesClient({ tenant: tenantRecord, nowIso, data }: { tenant
                         </td>
                         <td className="max-w-[22rem] px-4 py-3">
                           <p className="line-clamp-2 text-[0.8125rem] text-muted">{summary}</p>
-                          {audience.filter.consent !== 'either' ? <p className="mt-0.5 text-xs text-subtle">{CONSENT_LABEL[audience.filter.consent]}</p> : null}
+                          {subscriptionLabel(audience) ? <p className="mt-0.5 text-xs text-subtle">{subscriptionLabel(audience)}</p> : null}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold text-foreground tabular-nums">{n(size.count)}</td>
                         <td className="px-4 py-3 text-right text-foreground tabular-nums">{n(size.email)}</td>
@@ -421,8 +439,8 @@ export function AudiencesClient({ tenant: tenantRecord, nowIso, data }: { tenant
    List pieces
    ========================================================================== */
 
-function AudienceTitle({ audience, summary, consent, onOpen }: { audience: Audience; summary?: string; consent?: AudienceFilter['consent']; onOpen: () => void }) {
-  const extra = [summary && summary !== audience.description ? summary : '', consent && consent !== 'either' ? CONSENT_LABEL[consent] : ''].filter(Boolean).join(' · ')
+function AudienceTitle({ audience, summary, showReach, onOpen }: { audience: Audience; summary?: string; showReach?: boolean; onOpen: () => void }) {
+  const extra = [summary && summary !== audience.description ? summary : '', showReach ? subscriptionLabel(audience) : ''].filter(Boolean).join(' · ')
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       <span aria-hidden="true" className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-surface-sunken text-subtle">
@@ -622,16 +640,18 @@ function AudienceEditor({
   const readOnly = Boolean(audience.builtIn)
   const initial = React.useMemo(() => {
     const rules = audience.rules ?? filterToRules(audience.filter)
-    const summary = describeAudienceRules({ ...EMPTY_FILTER, rules }, lookups)
+    const subscription = audience.filter.subscription ?? 'subscribed'
+    const summary = describeAudienceRules({ ...EMPTY_FILTER, subscription, rules }, lookups)
     const activityName = (slug: string) => lookups.activities.find((activity) => activity.slug === slug)?.name ?? slug
     // Older audiences saved the auto summary as their description; that isn't the owner's own words.
     const auto = [summary, describeFilter(audience.filter, activityName), describeAudienceRules(audience, lookups)]
     const custom = Boolean(audience.description.trim()) && !auto.includes(audience.description.trim())
-    return { name: audience.name, rules, consent: audience.filter.consent, description: custom ? audience.description : '', custom }
+    return { name: audience.name, rules, subscription, consent: audience.filter.consent, description: custom ? audience.description : '', custom }
   }, [audience, lookups])
 
   const [name, setName] = React.useState(initial.name)
   const [rules, setRules] = React.useState<ConditionGroup>(initial.rules)
+  const [subscription, setSubscription] = React.useState<AudienceSubscription>(initial.subscription)
   const [consent, setConsent] = React.useState<AudienceFilter['consent']>(initial.consent)
   const [description, setDescription] = React.useState(initial.description)
   const [customDescription, setCustomDescription] = React.useState(initial.custom)
@@ -640,9 +660,10 @@ function AudienceEditor({
 
   // Typing in a number box stays quick: the count catches up a beat later.
   const deferredRules = React.useDeferredValue(rules)
-  const target = React.useMemo<AudienceFilter>(() => ({ ...EMPTY_FILTER, consent, rules: deferredRules }), [consent, deferredRules])
+  const target = React.useMemo<AudienceFilter>(() => ({ ...EMPTY_FILTER, subscription, consent, rules: deferredRules }), [subscription, consent, deferredRules])
   const size = React.useMemo(() => audienceSize(contacts, target, nowIso, { homeCountry }), [contacts, target, nowIso, homeCountry])
-  const summary = describeAudienceRules({ ...EMPTY_FILTER, rules }, lookups)
+  const summary = describeAudienceRules({ ...EMPTY_FILTER, subscription, rules }, lookups)
+  const everyone = lowerFirst(everyoneText({ ...EMPTY_FILTER, subscription }))
   const shownDescription = customDescription ? description : summary
 
   const mq = memberQuery.trim().toLowerCase()
@@ -660,6 +681,7 @@ function AudienceEditor({
     !readOnly &&
     (isNew ||
       name !== initial.name ||
+      subscription !== initial.subscription ||
       consent !== initial.consent ||
       JSON.stringify(rules) !== JSON.stringify(initial.rules) ||
       customDescription !== initial.custom ||
@@ -677,7 +699,7 @@ function AudienceEditor({
       description: finalDescription,
       rules,
       // The same rules ride on the filter, so anything matching on `audience.filter` agrees.
-      filter: { ...EMPTY_FILTER, consent, rules, homeCountry },
+      filter: { ...EMPTY_FILTER, subscription, consent, rules, homeCountry },
       builtIn: false,
     })
   }
@@ -716,11 +738,19 @@ function AudienceEditor({
                   <MessageSquare className="size-3.5 text-subtle" aria-hidden="true" />
                   <span className="tabular-nums">{n(size.sms)}</span> by text
                 </span>
+                {subscription !== 'subscribed' ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-sunken px-2.5 py-1.5 text-[0.8125rem] text-foreground">
+                    <UserX className="size-3.5 text-subtle" aria-hidden="true" />
+                    <span className="tabular-nums">{n(size.notSubscribed)}</span> not subscribed
+                  </span>
+                ) : null}
               </div>
             </div>
             {size.count === 0 ? (
               <p className="mt-2 text-[0.8125rem] text-warning">
-                {consent === 'either' ? 'No one matches yet. Try loosening a check.' : 'No one matches yet. Try loosening a check, or set Reachable by to Email or text.'}
+                {subscription === 'everyone' || consent === 'either'
+                  ? 'No one matches yet. Try loosening a check.'
+                  : 'No one matches yet. Try loosening a check, or pick Email or text under Subscribed or not.'}
               </p>
             ) : null}
           </div>
@@ -768,6 +798,50 @@ function AudienceEditor({
             </div>
           )}
 
+          {/* ---------- subscribed or not ---------- */}
+          <section aria-labelledby="audience-subscription" className="flex flex-col gap-3">
+            <div>
+              <h3 id="audience-subscription" className="text-sm font-semibold text-foreground">
+                Subscribed or not
+              </h3>
+              <p className="mt-0.5 text-[0.8125rem] text-subtle">Pick who it takes. Every check below works with each choice.</p>
+            </div>
+            {readOnly ? (
+              <p className="text-sm text-muted">{subscriptionLabel(target) || 'Subscribed by email or text'}</p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <Segmented
+                  label="Subscribed or not"
+                  value={subscription}
+                  onValueChange={setSubscription}
+                  className="self-start"
+                  options={[
+                    { value: 'subscribed', label: 'Subscribed', icon: UserCheck },
+                    { value: 'not_subscribed', label: 'Not subscribed', icon: UserX },
+                    { value: 'everyone', label: 'Everyone', icon: Users },
+                  ]}
+                />
+                {subscription !== 'everyone' ? (
+                  <div className="flex flex-col gap-1.5">
+                    <p className="text-xs font-medium text-subtle">{subscription === 'subscribed' ? 'Agreed to' : 'Hasn’t agreed to'}</p>
+                    <Segmented
+                      label={subscription === 'subscribed' ? 'Agreed to' : 'Hasn’t agreed to'}
+                      value={consent}
+                      onValueChange={setConsent}
+                      className="self-start"
+                      options={[
+                        { value: 'either', label: subscription === 'subscribed' ? 'Email or text' : 'Email and text' },
+                        { value: 'email', label: 'Email', icon: Mail },
+                        { value: 'sms', label: 'Text', icon: MessageSquare },
+                      ]}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+            <p className="text-[0.8125rem] text-subtle">{subscriptionHelp(subscription, consent)}</p>
+          </section>
+
           {/* ---------- rules ---------- */}
           <section aria-labelledby="audience-rules" className="flex flex-col gap-3">
             <div>
@@ -778,7 +852,7 @@ function AudienceEditor({
             </div>
             {readOnly ? (
               rules.conditions.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-line px-3.5 py-3 text-[0.8125rem] text-subtle">No checks: every subscribed guest is in it.</p>
+                <p className="rounded-lg border border-dashed border-line px-3.5 py-3 text-[0.8125rem] text-subtle">No checks: {everyone} is in it.</p>
               ) : (
                 <ul className="flex list-none flex-col gap-2 p-0">
                   {rules.conditions.map((condition) => (
@@ -796,33 +870,10 @@ function AudienceEditor({
                 subject="guest"
                 where="who"
                 data={{ activities: data.activities, tags: data.tags, countries: data.countries, currency: lookups.currency }}
-                emptyText="No checks yet, so every subscribed guest is in it."
+                emptyText={`No checks yet, so ${everyone} is in it.`}
                 addLabel="Add a check"
               />
             )}
-          </section>
-
-          {/* ---------- consent ---------- */}
-          <section aria-labelledby="audience-consent" className="flex flex-col gap-2">
-            <h3 id="audience-consent" className="text-sm font-semibold text-foreground">
-              Reachable by
-            </h3>
-            {readOnly ? (
-              <p className="text-sm text-muted">{CONSENT_LABEL[consent]}</p>
-            ) : (
-              <Segmented
-                label="Reachable by"
-                value={consent}
-                onValueChange={setConsent}
-                className="self-start"
-                options={[
-                  { value: 'either', label: 'Email or text' },
-                  { value: 'email', label: 'Email', icon: Mail },
-                  { value: 'sms', label: 'Text', icon: MessageSquare },
-                ]}
-              />
-            )}
-            <p className="text-[0.8125rem] text-subtle">{CONSENT_HELP[consent]} Guests who never agreed to marketing are never included.</p>
           </section>
 
           {/* ---------- member preview ---------- */}
@@ -874,6 +925,7 @@ function AudienceEditor({
                         <td className="px-3.5 py-2.5 whitespace-nowrap text-muted">{member.lastBookingAt ? formatDateShort(member.lastBookingAt) : 'Not yet'}</td>
                         <td className="px-3.5 py-2.5">
                           <span className="flex items-center justify-end gap-1.5 text-subtle">
+                            {!member.emailOptIn && !member.smsOptIn ? <span className="text-xs whitespace-nowrap text-faint">Not subscribed</span> : null}
                             {member.emailOptIn ? (
                               <SimpleTooltip label="Agreed to email">
                                 <span className="inline-flex">

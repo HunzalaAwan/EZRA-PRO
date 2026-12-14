@@ -171,8 +171,15 @@ function audienceConditions(audience: Audience, make: (field: ConditionField, op
   if (filter.minSpend) out.push(make('guest.spend', 'at_least', Math.round(filter.minSpend * 100)))
   if (filter.countries.length > 0) out.push(make('guest.country', 'any_of', [...filter.countries]))
   if (filter.tags.length > 0) out.push(make('guest.tags', 'any_of', [...filter.tags]))
-  if (filter.consent === 'email') out.push(make('guest.emailOptIn', 'yes'))
-  if (filter.consent === 'sms') out.push(make('guest.smsOptIn', 'yes'))
+  const subscription = filter.subscription ?? 'subscribed'
+  if (subscription === 'subscribed') {
+    if (filter.consent === 'email') out.push(make('guest.emailOptIn', 'yes'))
+    if (filter.consent === 'sms') out.push(make('guest.smsOptIn', 'yes'))
+  } else if (subscription === 'not_subscribed') {
+    // 'either' here means they said yes to neither.
+    if (filter.consent !== 'sms') out.push(make('guest.emailOptIn', 'no'))
+    if (filter.consent !== 'email') out.push(make('guest.smsOptIn', 'no'))
+  }
   return out
 }
 

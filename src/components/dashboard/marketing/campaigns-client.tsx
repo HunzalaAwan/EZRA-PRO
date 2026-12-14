@@ -57,6 +57,7 @@ import {
   NO_OFFER,
   abTestEstimate,
   audienceSize,
+  subscriptionOf,
   campaignBreakdown,
   campaignPromoNote,
   campaignStatsFor,
@@ -152,6 +153,8 @@ export interface CampaignAudience {
   members: MarketingContact[]
   email: number
   sms: number
+  /** Takes guests who aren't subscribed too (a not subscribed or everyone audience). */
+  includesUnsubscribed: boolean
 }
 
 export function CampaignsClient({ tenant: tenantRecord, nowIso, data }: { tenant: Tenant; nowIso: string; data: MarketingData }) {
@@ -179,7 +182,15 @@ export function CampaignsClient({ tenant: tenantRecord, nowIso, data }: { tenant
     () =>
       marketing.audiences.map((audience) => {
         const size = audienceSize(data.contacts, audience.filter, nowIso)
-        return { id: audience.id, name: audience.name, description: audience.description, members: size.members, email: size.email, sms: size.sms }
+        return {
+          id: audience.id,
+          name: audience.name,
+          description: audience.description,
+          members: size.members,
+          email: size.email,
+          sms: size.sms,
+          includesUnsubscribed: subscriptionOf(audience) !== 'subscribed',
+        }
       }),
     [marketing.audiences, data.contacts, nowIso],
   )
@@ -935,6 +946,14 @@ function CampaignEditor({
                     )
                   })}
                 </RadioGroup>
+                {audience?.includesUnsubscribed ? (
+                  <p className="flex items-start gap-2 rounded-xl border border-line bg-surface-sunken px-3.5 py-2.5 text-[0.8125rem] text-muted">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0 text-subtle" aria-hidden="true" />
+                    {(draft.channel === 'sms' ? audience.sms : audience.email) === 0
+                      ? `No one in ${audience.name} has said yes to ${draft.channel === 'sms' ? 'texts' : 'emails'}, so this campaign won’t reach anyone. Export the audience from Audiences to use the list elsewhere.`
+                      : `${audience.name} includes guests who aren’t subscribed. Only the ${(draft.channel === 'sms' ? audience.sms : audience.email).toLocaleString('en-US')} who said yes to ${draft.channel === 'sms' ? 'texts' : 'emails'} get this campaign.`}
+                  </p>
+                ) : null}
                 {audience && breakdown.recipients > 0 && breakdown.recipients < 20 ? (
                   <p className="text-xs text-subtle">A small list: fine for a test or a special group. For more bookings, pick a wider audience.</p>
                 ) : null}
