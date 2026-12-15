@@ -286,7 +286,7 @@ export function clock(hhmm: string): string {
 
 export const BLANK_SCHEDULE: PlanSchedule = { mode: 'anytime', slots: [], startsOn: '', endsOn: '', note: '' }
 export const BLANK_REQUIREMENTS: PlanRequirements = { minAge: 0, maxAge: 0, items: [], waiver: false, waiverText: '' }
-export const BLANK_POLICY: PlanPolicy = { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' }
+export const BLANK_POLICY: PlanPolicy = { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 0, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' }
 
 export const BLANK_PLAN: MembershipPlan = {
   id: '',
@@ -356,10 +356,10 @@ export function normalizePlan(input: Record<string, unknown>): MembershipPlan {
       waiverText: text(requirements.waiverText),
     },
     policy: {
-      minimumPeriods: Math.max(0, num(policy.minimumPeriods)),
-      noticeDays: Math.max(0, num(policy.noticeDays)),
-      refund: policy.refund === 'cooling_off' || policy.refund === 'prorated' ? policy.refund : 'none',
-      coolingOffDays: Math.max(1, num(policy.coolingOffDays, 14)),
+      minimumPeriods: 0,
+      noticeDays: 0,
+      refund: 'none',
+      coolingOffDays: 0,
       pause: policy.pause !== false,
       pauseMaxWeeks: 52,
       pauseFee: 0,
@@ -513,37 +513,23 @@ export function ageProblem(plan: MembershipPlan, birthDate: string | undefined, 
 
 /* ---------- policies ---------- */
 
-/** "3 months", "6 weeks", "1 year". */
-function spanOf(n: number, every: BillingEvery): string {
-  if (every === 'week') return plural(n, 'week')
-  if (every === 'year') return plural(n, 'year')
-  if (every === 'once') return 'the course'
-  return plural(n * MONTHS[every], 'month')
-}
-
 /** "Cancel any time", "Minimum 3 months". */
 export function commitmentLabel(plan: MembershipPlan, every: BillingEvery = plan.prices[0]?.every ?? 'month'): string {
   if (every === 'once') return 'Paid in full for the course'
   if (plan.kind === 'course') return 'Instalments run to the end of the course'
-  if (plan.policy.minimumPeriods <= 0) return 'Cancel any time'
-  return `Minimum ${spanOf(plan.policy.minimumPeriods, every)}`
+  return 'Cancel any time'
 }
 
 export function refundLine(plan: MembershipPlan): string {
-  const { refund, coolingOffDays } = plan.policy
-  if (refund === 'cooling_off') return `Full refund if you cancel within ${plural(coolingOffDays, 'day')} of joining`
-  if (refund === 'prorated') return 'If you leave early, the unused part is refunded'
-  return 'Payments aren’t refundable'
+  return plan.trialDays > 0 ? 'Cancel during the free trial and anything paid is refunded. After that, payments aren’t refunded.' : 'Payments aren’t refunded'
 }
 
 /** The policies in plain lines, for the plan's page and the join form. */
 export function policyLines(plan: MembershipPlan, currency: CurrencyCode, every: BillingEvery = plan.prices[0]?.every ?? 'month'): { title: string; lines: string[] }[] {
   const { policy } = plan
   const cancelling: string[] = [commitmentLabel(plan, every)]
-  if (every !== 'once' && plan.kind !== 'course') {
-    if (policy.noticeDays > 0) cancelling.push(`${plural(policy.noticeDays, 'day')}’ notice to cancel. Your plan runs to the end of the period the notice ends in.`)
-    else cancelling.push('Your plan runs to the end of the period you’ve paid for.')
-  }
+  if (every !== 'once' && plan.kind !== 'course') cancelling.push('Cancel before your next charge and you won’t be charged again. Your plan runs to the end of the period you’ve paid for.')
+  else if (every !== 'once') cancelling.push('Instalments stop, and your plan runs to the end of what you’ve paid for.')
   const refunds = [refundLine(plan)]
   const pausing: string[] = []
   if (plan.kind !== 'course' && every !== 'once') {
@@ -759,56 +745,21 @@ export interface CancelQuote {
 
 /** What happens if they cancel today, under the plan's policies. */
 export function cancelQuote(member: Member, plan: MembershipPlan, todayKey: string): CancelQuote {
-  const paid = paidTotal(member, plan, todayKey)
-  const { policy } = plan
-  const reasons: string[] = []
-
-  // Inside the cooling-off period, or still on a free trial: it ends now, with everything back.
-  if (onTrial(member, todayKey)) return { endsOn: todayKey, refund: 0, chargesLeft: 0, reasons: ['Still on the free trial: it ends today and nothing is charged.'] }
-  if (policy.refund === 'cooling_off' && daysBetween(member.joinedOn, todayKey) < policy.coolingOffDays) {
-    return { endsOn: todayKey, refund: paid, chargesLeft: 0, reasons: [`Within the ${plural(policy.coolingOffDays, 'day')} cooling-off period: it ends today and everything paid is refunded.`] }
+  // Still on the free trial: it ends today and anything paid comes back.
+  if (onTrial(member, todayKey)) {
+    const paid = paidTotal(member, plan, todayKey)
+    return { endsOn: todayKey, refund: paid, chargesLeft: 0, reasons: [paid > 0 ? 'Still on the free trial: it ends today and everything paid is refunded.' : 'Still on the free trial: it ends today and nothing is charged.'] }
   }
 
-  const fixed = fixedEndOf(member, plan)
-  // Paid in full, or a course: it runs to its end unless refunded for the unused part.
-  if (member.every === 'once' || plan.kind === 'course') {
-    const end = fixed ?? todayKey
-    if (policy.refund === 'prorated' && end > todayKey) {
-      const start = plan.kind === 'course' && plan.schedule.startsOn ? plan.schedule.startsOn : member.startedOn
-      const total = Math.max(1, daysBetween(start, end) + 1)
-      const left = Math.max(0, daysBetween(todayKey, end))
-      const share = member.every === 'once' ? member.price : paid
-      reasons.push(`Ends today. ${Math.round((left / total) * 100)}% of the course is left, so that part is refunded.`)
-      return { endsOn: todayKey, refund: Math.round((share * left) / total), chargesLeft: 0, reasons }
-    }
-    if (member.every === 'once') {
-      reasons.push('Paid in full and not refundable: it runs to the end of the course.')
-      return { endsOn: end, refund: 0, chargesLeft: 0, reasons }
-    }
-    reasons.push('Instalments stop, and it ends at the end of the period paid for.')
-    return { endsOn: periodEndOf(member, plan, todayKey), refund: 0, chargesLeft: 0, reasons }
+  // Paid in full: it runs to the end of what was bought.
+  if (member.every === 'once') {
+    const endsOn = fixedEndOf(member, plan) ?? todayKey
+    return { endsOn, refund: 0, chargesLeft: 0, reasons: [`Paid in full, so it runs to ${dateWords(endsOn)}. Nothing is refunded.`] }
   }
 
-  // Recurring: notice, then the minimum term, then the end of that period.
-  let from = addDaysKey(todayKey, policy.noticeDays)
-  if (policy.noticeDays > 0) reasons.push(`${plural(policy.noticeDays, 'day')}’ notice runs to ${dateWords(from)}.`)
-  if (policy.minimumPeriods > 0) {
-    const minimum = addDaysKey(periodStart(member.startedOn, member.every, policy.minimumPeriods), -1)
-    if (minimum > from) {
-      from = minimum
-      reasons.push(`The minimum term runs to ${dateWords(minimum)}.`)
-    }
-  }
-  const endsOn = periodEndOf(member, plan, from)
-  reasons.push(`It ends on ${dateWords(endsOn)}, the last day of the period paid for.`)
-  let chargesLeft = 0
-  for (let n = 0; n < 200; n++) {
-    const on = periodStart(member.startedOn, member.every, n)
-    if (on > endsOn) break
-    if (on > todayKey && !pausedOn(member, on)) chargesLeft++
-  }
-  if (chargesLeft > 0) reasons.push(`${plural(chargesLeft, 'more charge')} before then.`)
-  return { endsOn, refund: 0, chargesLeft, reasons }
+  // Otherwise: no more charges, and it runs to the end of the period paid for.
+  const endsOn = periodEndOf(member, plan, todayKey)
+  return { endsOn, refund: 0, chargesLeft: 0, reasons: [`No more charges. It runs to ${dateWords(endsOn)}, the end of the period paid for, with no refund for it.`] }
 }
 
 /* --------------------------------------------------------------------------
@@ -896,7 +847,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       joinFee: 2500,
       schedule: { ...BLANK_SCHEDULE, mode: 'hours', slots: [...weekdays('06:00', '22:00'), ...weekend('08:00', '20:00')], note: 'Reduced hours on public holidays.' },
       requirements: { ...BLANK_REQUIREMENTS, minAge: 16, items: ['An induction before your first visit'], waiver: true, waiverText: 'I am fit to exercise and will follow the gym rules and staff instructions.' },
-      policy: { ...BLANK_POLICY, minimumPeriods: 3, noticeDays: 30, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52 },
+      policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -918,7 +869,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       joinFee: 15000,
       schedule: { ...BLANK_SCHEDULE, mode: 'hours', slots: [...weekdays('08:00', '22:00'), ...weekend('08:00', '23:00')] },
       requirements: { ...BLANK_REQUIREMENTS, minAge: 18, items: ['Proposed by a current member'] },
-      policy: { ...BLANK_POLICY, minimumPeriods: 12, noticeDays: 30, refund: 'none', pause: false, transfer: false },
+      policy: { ...BLANK_POLICY, pause: false, transfer: false },
     }),
   },
   {
@@ -935,7 +886,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       perDay: 0,
       prices: [{ id: newId('price'), label: 'Monthly', amount: 12000, every: 'month' }],
       schedule: { ...BLANK_SCHEDULE, mode: 'anytime', note: 'Lesson times are agreed with your teacher.' },
-      policy: { ...BLANK_POLICY, noticeDays: 14, refund: 'prorated', pause: true, pauseMaxWeeks: 52 },
+      policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -961,7 +912,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
         slots: [slot(1, '07:00', '08:00', 'Morning flow'), slot(1, '18:30', '19:30', 'Strength'), slot(3, '18:30', '19:30', 'Beginners'), slot(5, '07:00', '08:00', 'Morning flow'), slot(6, '09:00', '10:30', 'Weekend class')],
       },
       requirements: { ...BLANK_REQUIREMENTS, items: ['Tell us about any injuries before your first class'] },
-      policy: { ...BLANK_POLICY, noticeDays: 0, refund: 'none', pause: true, pauseMaxWeeks: 52 },
+      policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -981,7 +932,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       ],
       schedule: { ...BLANK_SCHEDULE, mode: 'timetable', slots: [slot(3, '16:00', '17:30', 'After-school session'), slot(6, '09:00', '11:00', 'Saturday session')], startsOn: addDaysKey(todayKey, 14), endsOn: addDaysKey(todayKey, 14 + 83) },
       requirements: { ...BLANK_REQUIREMENTS, minAge: 6, maxAge: 16, items: ['A parent or guardian signs up', 'Medical details given before the first session'], waiver: true, waiverText: 'As parent or guardian I agree to my child taking part and to the academy’s safeguarding policy.' },
-      policy: { ...BLANK_POLICY, refund: 'cooling_off', coolingOffDays: 7, pause: false, transfer: true },
+      policy: { ...BLANK_POLICY, pause: false, transfer: true },
     }),
   },
 ]
@@ -1023,7 +974,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
         note: 'If the sea is too rough, we move the session to the next calm day.',
       },
       requirements: { minAge: 16, maxAge: 0, items: ['Able to swim 50 m in the sea', 'Some surfing before, or our beginner lesson'], waiver: true, waiverText: 'I can swim, I am fit to surf, and I will follow the coaches’ safety instructions.' },
-      policy: { minimumPeriods: 3, noticeDays: 14, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
+      policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
       reminderDays: 3,
     }),
     normalizePlan({
@@ -1045,7 +996,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       trialDays: 7,
       schedule: { mode: 'hours', slots: [1, 2, 3, 4, 5, 6, 0].map((day) => ({ id: `slot_p${day}`, day, from: '07:00', to: '18:00', label: '' })), startsOn: '', endsOn: '', note: 'Boards go out until an hour before closing.' },
       requirements: { minAge: 12, maxAge: 0, items: ['Under 16s paddle with an adult'], waiver: true, waiverText: 'I will wear a buoyancy aid and stay inside the marked area.' },
-      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
+      policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
       reminderDays: 3,
     }),
     normalizePlan({
@@ -1074,7 +1025,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
         note: 'No sessions on public holidays; they’re made up at the end of term.',
       },
       requirements: { minAge: 8, maxAge: 14, items: ['A parent or guardian signs up', 'Able to swim 25 m'], waiver: true, waiverText: 'As parent or guardian I agree to my child taking part and confirm they can swim 25 m.' },
-      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'cooling_off', coolingOffDays: 7, pause: false, pauseMaxWeeks: 52, pauseFee: 0, transfer: true, text: 'Missed sessions can be made up in another group the same week.' },
+      policy: { ...BLANK_POLICY, pause: false, pauseMaxWeeks: 52, pauseFee: 0, transfer: true, text: 'Missed sessions can be made up in another group the same week.' },
       memberLimit: 18,
       reminderDays: 5,
     }),

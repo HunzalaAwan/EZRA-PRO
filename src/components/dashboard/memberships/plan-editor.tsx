@@ -30,7 +30,6 @@ import {
   type MembershipPlan,
   type PlanColor,
   type PlanKind,
-  type RefundRule,
   type ScheduleMode,
   type ScheduleSlot,
 } from '@/lib/memberships'
@@ -55,12 +54,6 @@ const COLORS: { value: PlanColor; label: string }[] = [
 ]
 
 const EVERY_OPTIONS: BillingEvery[] = ['week', 'month', 'quarter', 'half', 'year', 'once']
-
-const REFUNDS: { value: RefundRule; label: string; help: string }[] = [
-  { value: 'cooling_off', label: 'Cooling-off period', help: 'A full refund if they cancel within the first days.' },
-  { value: 'prorated', label: 'Unused part back', help: 'Leaving early refunds what they haven’t used.' },
-  { value: 'none', label: 'No refunds', help: 'Payments are final; the plan runs to the end of what’s paid.' },
-]
 
 const SECTIONS = [
   { id: 'pe-basics', label: 'Basics' },
@@ -370,40 +363,15 @@ export function PlanEditor({
             </Section>
 
             {/* ---------- policies ---------- */}
-            <Section id="pe-policies" title="Cancellation, refunds and pausing" description="Applied when a member cancels or pauses from the Members list, and shown on the join page.">
-              {!course && recurring ? (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Minimum term" description="Billing periods before they can cancel. 0 for any time.">
-                    {(control) => <Input {...control} inputMode="numeric" suffix="periods" value={draft.policy.minimumPeriods ? String(draft.policy.minimumPeriods) : ''} onChange={(event) => setPolicy({ minimumPeriods: int(event.target.value, 0, 60) })} placeholder="0" />}
-                  </Field>
-                  <Field label="Notice to cancel" description="The plan ends at the end of the period the notice runs into.">
-                    {(control) => <Input {...control} inputMode="numeric" suffix="days" value={draft.policy.noticeDays ? String(draft.policy.noticeDays) : ''} onChange={(event) => setPolicy({ noticeDays: int(event.target.value, 0, 180) })} placeholder="0" />}
-                  </Field>
-                </div>
-              ) : null}
-              <div role="radiogroup" aria-label="Refunds" className="grid gap-2 sm:grid-cols-3">
-                {REFUNDS.map((rule) => {
-                  const on = draft.policy.refund === rule.value
-                  return (
-                    <button
-                      key={rule.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setPolicy({ refund: rule.value })}
-                      className={cn('rounded-2xl border p-3 text-left transition-colors', on ? 'border-primary bg-primary-soft/40 ring-1 ring-primary' : 'border-line hover:border-line-strong')}
-                    >
-                      <span className="block text-sm font-semibold text-foreground">{rule.label}</span>
-                      <span className="mt-0.5 block text-xs text-muted">{rule.help}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              {draft.policy.refund === 'cooling_off' ? (
-                <Field label="Cooling-off period" className="sm:max-w-xs">
-                  {(control) => <Input {...control} inputMode="numeric" suffix="days" value={String(draft.policy.coolingOffDays)} onChange={(event) => setPolicy({ coolingOffDays: int(event.target.value, 1, 90) })} />}
-                </Field>
-              ) : null}
+            <Section id="pe-policies" title="Cancellation and pausing" description="Members can cancel any time. Shown on the join page.">
+              <ul className="flex flex-col gap-1.5 rounded-2xl border border-line p-4 text-sm text-muted">
+                <li>
+                  <span className="font-medium text-foreground">On the free trial:</span> it ends straight away and anything paid is refunded.
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">After the trial:</span> {recurring && !course ? 'no more charges; it runs to the end of the period they’ve paid for, with no refund for that period.' : 'no more instalments; it runs to the end of what they’ve paid for.'}
+                </li>
+              </ul>
               {!course && recurring ? (
                 <SwitchRow checked={draft.policy.pause} onChange={(pause) => setPolicy({ pause })} label="Members can pause" description="No charges and no visits while paused; the renewal day moves on." />
               ) : null}
