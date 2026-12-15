@@ -2,17 +2,17 @@
 
 import * as React from 'react'
 
-import { defaultMembers, defaultPlans, type Member, type MemberUse, type MembershipPlan } from '@/lib/memberships'
+import { defaultMembers, defaultPlans, normalizeMember, normalizePlan, type Member, type MembershipPlan, type Visit } from '@/lib/memberships'
 
 /* ==========================================================================
    useMemberships — the plans a business sells and the people on them, kept
-   in the browser (`ezra:memberships:<slug>`) over the demo defaults. The
-   dashboard, the storefront's join page and checkout all read this one
-   store, so a guest who joins can book with it straight away.
+   in the browser (`ezra:memberships:v2:<slug>`) over the demo defaults. The
+   dashboard, a guest's profile and the storefront's join page all read this
+   one store, so someone who joins online shows up at the desk straight away.
    ========================================================================== */
 
 export const MEMBERSHIPS_EVENT = 'ezra:memberships'
-const keyFor = (slug: string) => `ezra:memberships:${slug}`
+const keyFor = (slug: string) => `ezra:memberships:v2:${slug}`
 
 interface MembershipStore {
   plans?: MembershipPlan[]
@@ -40,17 +40,30 @@ export function useMemberships(slug: string, todayKey: string) {
     }
   }, [])
   const raw = React.useSyncExternalStore(subscribe, () => read(slug), () => '')
-  const store = React.useMemo<MembershipStore>(() => {
+  const store = React.useMemo<{ plans?: unknown[]; members?: unknown[] }>(() => {
     if (!raw) return {}
     try {
-      return JSON.parse(raw) as MembershipStore
+      const parsed = JSON.parse(raw) as { plans?: unknown; members?: unknown }
+      return { plans: Array.isArray(parsed.plans) ? parsed.plans : undefined, members: Array.isArray(parsed.members) ? parsed.members : undefined }
     } catch {
       return {}
     }
   }, [raw])
 
-  const plans = React.useMemo(() => store.plans ?? defaultPlans(slug), [store.plans, slug])
-  const members = React.useMemo(() => store.members ?? (todayKey ? defaultMembers(slug, todayKey) : []), [store.members, slug, todayKey])
+  const plans = React.useMemo<MembershipPlan[]>(
+    () => (store.plans ? store.plans.filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object').map((entry) => normalizePlan(entry)).filter((plan) => plan.id) : defaultPlans(slug, todayKey)),
+    [store.plans, slug, todayKey],
+  )
+  const members = React.useMemo<Member[]>(
+    () =>
+      store.members
+        ? store.members
+            .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+            .map((entry) => normalizeMember(entry, plans))
+            .filter((member): member is Member => member !== null)
+        : defaultMembers(slug, todayKey),
+    [store.members, plans, slug, todayKey],
+  )
 
   const write = React.useCallback(
     (patch: MembershipStore | null) => {
@@ -65,16 +78,17 @@ export function useMemberships(slug: string, todayKey: string) {
     [slug, plans, members],
   )
 
+  const updateMember = (id: string, patch: Partial<Member>) => write({ members: members.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) })
+
   return {
     plans,
     members,
-    savePlan: (plan: MembershipPlan) =>
-      write({ plans: plans.some((entry) => entry.id === plan.id) ? plans.map((entry) => (entry.id === plan.id ? plan : entry)) : [...plans, plan] }),
+    savePlan: (plan: MembershipPlan) => write({ plans: plans.some((entry) => entry.id === plan.id) ? plans.map((entry) => (entry.id === plan.id ? plan : entry)) : [...plans, plan] }),
     deletePlan: (id: string) => write({ plans: plans.filter((entry) => entry.id !== id) }),
     addMember: (member: Member) => write({ members: [member, ...members] }),
-    updateMember: (id: string, patch: Partial<Member>) => write({ members: members.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)) }),
-    /** After a booking paid with a membership. */
-    recordUse: (id: string, use: MemberUse) => write({ members: members.map((entry) => (entry.id === id ? { ...entry, uses: [...entry.uses, use] } : entry)) }),
+    updateMember,
+    checkIn: (id: string, visit: Visit) => write({ members: members.map((entry) => (entry.id === id ? { ...entry, visits: [...entry.visits, visit] } : entry)) }),
+    undoVisit: (id: string, visitId: string) => write({ members: members.map((entry) => (entry.id === id ? { ...entry, visits: entry.visits.filter((visit) => visit.id !== visitId) } : entry)) }),
     reset: () => write(null),
     hasEdits: raw !== '',
   }

@@ -78,9 +78,6 @@ import { guestDetailsOf } from '@/lib/guest-requirements'
 import { CheckoutOptIn, useCheckoutOptIn } from '@/components/storefront/storefront-marketing'
 import type { RentalMode } from '@/lib/activity-kinds'
 import { usePricing } from '@/hooks/use-pricing'
-import { useMemberships } from '@/hooks/use-memberships'
-import { appliesTo, findMembership } from '@/lib/memberships'
-import { CheckoutMembership } from '@/components/storefront/membership-offers'
 import { recordBooking, seatDeltas, withLedger } from '@/lib/booking-ledger'
 import { useBookingLedger } from '@/hooks/use-booking-ledger'
 import { useScheduledDays } from '@/hooks/use-scheduled-days'
@@ -688,23 +685,11 @@ export function CheckoutFlow({
   const promo = findPromo(pricing.promos, promoCode)
   const card = pricing.giftCards.find((entry) => entry.code === giftCode)
   const itemsSubtotal = [...quote.ticketLines, ...quote.addOnLines].reduce((sum, line) => sum + line.total, 0)
-  /* ---------- a membership pays first: its bookings, unlimited or its discount, on the tickets ---------- */
-  const memberships = useMemberships(tenant.slug, todayKey)
-  const membershipHere = memberships.plans.some((plan) => appliesTo(plan, activity.slug)) && memberships.members.length > 0
-  const [memberEmail, setMemberEmail] = React.useState<string | null>(null)
-  const ticketSubtotal = quote.ticketLines.reduce((sum, line) => sum + line.total, 0)
-  const memberMatch = memberEmail ? findMembership(memberships.members, memberships.plans, memberEmail, todayKey, { activitySlug: activity.slug, party: Math.max(1, quote.party), ticketSubtotal }) : null
-  const memberLive = memberMatch && !('problem' in memberMatch) && memberMatch.amount > 0 ? { label: `${memberMatch.plan.name} membership`, note: memberMatch.note, amount: Math.min(memberMatch.amount, itemsSubtotal) } : null
-  // Kept as it was when paid, so the confirmation doesn't change once the booking is taken off what is left.
-  const [memberFrozen, setMemberFrozen] = React.useState<typeof memberLive>(null)
-  const memberApplied = memberFrozen ?? memberLive
-  const memberOff = memberApplied?.amount ?? 0
-  const afterMember = Math.max(0, itemsSubtotal - memberOff)
-  const promoOff = promo && !promoProblem(promo, { activitySlug: activity.slug, subtotal: afterMember, todayKey }) ? promoDiscount(promo, afterMember) : 0
+  const promoOff = promo && !promoProblem(promo, { activitySlug: activity.slug, subtotal: itemsSubtotal, todayKey }) ? promoDiscount(promo, itemsSubtotal) : 0
   /* ---------- tip, on what the guest is buying, after any promo code ---------- */
   const [tipChoice, setTipChoice] = React.useState<TipChoice>('none')
   const [customTip, setCustomTip] = React.useState('')
-  const tipBase = Math.max(0, afterMember - promoOff)
+  const tipBase = Math.max(0, itemsSubtotal - promoOff)
   const tip = !activity.tips
     ? 0
     : tipChoice === 'custom'
@@ -713,16 +698,15 @@ export function CheckoutFlow({
       : tipChoice === 'none'
         ? 0
         : Math.round((tipBase * Number(tipChoice)) / 100)
-  const giftOff = card && !giftProblem(card, todayKey) ? Math.min(card.balance, Math.max(0, quote.total + tip - memberOff - promoOff)) : 0
+  const giftOff = card && !giftProblem(card, todayKey) ? Math.min(card.balance, Math.max(0, quote.total + tip - promoOff)) : 0
   const displayQuote = React.useMemo(() => {
-    if (memberOff === 0 && promoOff === 0 && giftOff === 0 && tip === 0) return quote
+    if (promoOff === 0 && giftOff === 0 && tip === 0) return quote
     const lines = [...quote.addOnLines]
-    if (memberOff > 0 && memberApplied) lines.push({ id: 'membership', label: memberApplied.label, kind: 'addon' as const, quantity: 1, unitPrice: -memberOff, total: -memberOff })
     if (tip > 0) lines.push({ id: 'tip', label: tipChoice === 'custom' ? 'Tip for the team' : `Tip for the team · ${tipChoice}%`, kind: 'addon' as const, quantity: 1, unitPrice: tip, total: tip })
     if (promoOff > 0 && promo) lines.push({ id: 'promo', label: `Code ${promo.code}`, kind: 'addon' as const, quantity: 1, unitPrice: -promoOff, total: -promoOff })
     if (giftOff > 0 && card) lines.push({ id: 'gift', label: `Gift card …${card.code.slice(-4)}`, kind: 'addon' as const, quantity: 1, unitPrice: -giftOff, total: -giftOff })
-    return { ...quote, addOnLines: lines, subtotal: quote.subtotal + tip, total: Math.max(0, quote.total + tip - memberOff - promoOff - giftOff) }
-  }, [quote, memberOff, memberApplied, promoOff, giftOff, promo, card, tip, tipChoice])
+    return { ...quote, addOnLines: lines, subtotal: quote.subtotal + tip, total: Math.max(0, quote.total + tip - promoOff - giftOff) }
+  }, [quote, promoOff, giftOff, promo, card, tip, tipChoice])
   /* ---------- how they pay: in full, a deposit, or on the day ---------- */
   const offered = paymentOf(activity)
   // Booked after the balance would be due: everything is paid now.
@@ -738,12 +722,6 @@ export function CheckoutFlow({
   })()
   const balanceWhen = terms.collect === 'later' || terms.balanceDueDays === 0 ? 'on the day' : `on ${formatDateLong(balanceDate)}`
   const optIn = useCheckoutOptIn(tenant)
-  /** The booking comes off the member's plan, and the amount stays on the confirmation as paid. */
-  const recordMemberUse = () => {
-    if (!memberLive || !memberMatch || 'problem' in memberMatch) return
-    setMemberFrozen(memberLive)
-    memberships.recordUse(memberMatch.member.id, { id: `use_${reference}`, on: todayKey, activityName: activity.name, spots: Math.max(1, memberMatch.spots), amount: memberLive.amount, reference })
-  }
   const finishPayment = () => {
     // A ride: one entry for the booking (not one per leg), holding its vehicles (a shared run: its seats) from each pickup.
     if (rideRequest && rideConfig) {
@@ -783,7 +761,6 @@ export function CheckoutFlow({
       setRideBooked(details)
       optIn.record(guest.email, guest.phone)
       pricing.recordRedemption(promoOff > 0 ? promo?.code : undefined, giftOff > 0 && card ? { code: card.code, amount: giftOff } : undefined)
-      recordMemberUse()
       setConfirmed(true)
       return
     }
@@ -820,7 +797,6 @@ export function CheckoutFlow({
     )
     optIn.record(guest.email, guest.phone)
     pricing.recordRedemption(promoOff > 0 ? promo?.code : undefined, giftOff > 0 && card ? { code: card.code, amount: giftOff } : undefined)
-    recordMemberUse()
     setConfirmed(true)
   }
 
@@ -1057,22 +1033,11 @@ export function CheckoutFlow({
                 {rentalNote ? <p className="text-sm text-muted">{rentalNote}</p> : null}
               </section>
             ) : null}
-            {membershipHere ? (
-              <CheckoutMembership
-                tenantSlug={tenant.slug}
-                currency={tenant.currency}
-                defaultEmail={guest.email}
-                applied={memberApplied}
-                problem={memberMatch && 'problem' in memberMatch ? memberMatch.problem : null}
-                onApply={setMemberEmail}
-                onRemove={() => setMemberEmail(null)}
-              />
-            ) : null}
             <CheckoutDiscounts
               promos={pricing.promos}
               giftCards={pricing.giftCards}
               activitySlug={activity.slug}
-              subtotal={afterMember}
+              subtotal={itemsSubtotal}
               todayKey={todayKey}
               currency={tenant.currency}
               promoCode={promoCode}

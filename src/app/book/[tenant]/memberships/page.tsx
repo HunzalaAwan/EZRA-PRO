@@ -13,14 +13,13 @@ export default async function MembershipsPage({ params, searchParams }: { params
   const { plan } = await searchParams
   const storefront = getStorefront(slug)
   if (!storefront) notFound()
-  const { tenant, activities } = storefront
+  const { tenant } = storefront
   return (
     <MembershipShop
       tenantSlug={tenant.slug}
       tenantName={tenant.name}
       currency={tenant.currency}
       todayKey={TODAY_KEY}
-      activities={activities.map((activity) => ({ slug: activity.slug, name: activity.name }))}
       initialPlan={plan}
     />
   )

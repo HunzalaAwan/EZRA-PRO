@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { PLAN_ACCENT } from '@/components/storefront/membership-plan-card'
 import { useMemberships } from '@/hooks/use-memberships'
-import { STATUS_LABEL, allowanceOf, dateWords, membershipsOf, nextChargeOf, onTrial, perkLabel, priceLabel, type MemberStatus } from '@/lib/memberships'
+import { STATUS_LABEL, dateWords, membershipsOf, nextChargeOf, onTrial, priceLabel, priceOf, statusOn, usageOf, type MemberStatus } from '@/lib/memberships'
 import { formatCurrency } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
@@ -56,7 +56,7 @@ export function CustomerMemberships({
       <CardContent className="flex flex-col gap-3">
         {mine.length === 0 ? (
           <>
-            <p className="text-sm text-muted">{customer.firstName} isn’t on a plan. Members pay automatically and book with their plan.</p>
+            <p className="text-sm text-muted">{customer.firstName} isn’t a member. Members pay automatically and check in at the desk.</p>
             <Button size="sm" variant="secondary" leftIcon={<Plus />} className="w-fit" asChild>
               <Link href={addHref}>Add to a plan</Link>
             </Button>
@@ -66,8 +66,9 @@ export function CustomerMemberships({
             {mine.map((member) => {
               const plan = plans.find((entry) => entry.id === member.planId)
               const next = plan ? nextChargeOf(member, plan, todayKey) : null
-              const allowance = plan?.perk === 'credits' ? allowanceOf(member, plan, todayKey) : null
-              const trialing = member.status === 'active' && onTrial(member, todayKey)
+              const status = plan ? statusOn(member, plan, todayKey) : member.status
+              const usage = plan && status !== 'cancelled' ? usageOf(member, plan, todayKey) : null
+              const trialing = status === 'active' && onTrial(member, todayKey)
               return (
                 <li key={member.id}>
                   <Link
@@ -79,29 +80,32 @@ export function CustomerMemberships({
                         <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: PLAN_ACCENT[plan?.color ?? 'lagoon'] }} />
                         <span className="truncate">{plan?.name ?? 'Removed plan'}</span>
                       </span>
-                      <Badge variant={trialing ? 'info' : STATUS_VARIANT[member.status]} size="sm">
-                        {trialing ? 'Free trial' : STATUS_LABEL[member.status]}
+                      <Badge variant={trialing ? 'info' : STATUS_VARIANT[status]} size="sm">
+                        {trialing ? 'Free trial' : STATUS_LABEL[status]}
                       </Badge>
                     </span>
                     {plan ? (
                       <span className="mt-0.5 block text-xs text-subtle">
-                        {priceLabel(member.price, plan.every, currency)} · {perkLabel(plan)}
+                        {priceOf(plan, member.priceId).label} · {priceLabel(member.price, member.every, currency)}
+                        {member.guardian ? ` · for ${member.name}` : ''}
                       </span>
                     ) : null}
-                    {allowance ? (
+                    {usage ? (
                       <span className="mt-2 block">
                         <span className="text-xs text-muted tabular-nums">
-                          {allowance.left} of {allowance.allowance} bookings left
+                          {usage.allowed === null ? `${usage.used} ${usage.used === 1 ? 'visit' : 'visits'} this period` : `${usage.left} of ${usage.allowed} left this period`}
                         </span>
-                        <Progress className="mt-1" size="sm" value={allowance.used} max={Math.max(1, allowance.allowance)} tone={allowance.left === 0 ? 'warning' : 'primary'} aria-label="Bookings used" />
+                        {usage.allowed !== null ? <Progress className="mt-1" size="sm" value={usage.used} max={Math.max(1, usage.allowed)} tone={usage.left === 0 ? 'warning' : 'primary'} aria-label="Used this period" /> : null}
                       </span>
                     ) : null}
                     <span className="mt-2 block text-xs text-muted">
                       {next
                         ? `${next.retry ? 'Card retried' : trialing ? 'First charge' : 'Next charge'} ${dateWords(next.on)} · ${formatCurrency(next.amount, currency)}`
                         : member.endsOn
-                          ? `${member.status === 'cancelled' ? 'Ended' : 'Ends'} ${dateWords(member.endsOn)}`
-                          : ''}
+                          ? `${status === 'cancelled' ? 'Ended' : 'Ends'} ${dateWords(member.endsOn)}`
+                          : member.every === 'once'
+                            ? 'Paid in full'
+                            : ''}
                     </span>
                   </Link>
                 </li>

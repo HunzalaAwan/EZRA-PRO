@@ -73,7 +73,6 @@ import type { PackagePartView } from '@/lib/packages'
 import { changesOf, changesSummary, depositLabel, hoursLabel, paymentOf } from '@/lib/booking-policy'
 import { guestLimitOf } from '@/lib/price-engine'
 import { StickyRail } from '@/components/storefront/sticky-rail'
-import { MemberOffer } from '@/components/storefront/membership-offers'
 import { StarRow } from '@/components/storefront/storefront-hero'
 import { TrustBar } from '@/components/storefront/trust-bar'
 
@@ -796,7 +795,6 @@ export function ActivityDetailView({
                 confirmedBy={booking.method === 'instant' ? 'instant' : 'business'}
                 className="mt-5 justify-center"
               />
-              <MemberOffer tenantSlug={tenant.slug} activitySlug={activity.slug} currency={tenant.currency} className="mt-5" />
             </StickyRail>
           </aside>
         </div>
@@ -896,7 +894,6 @@ export function ActivityDetailView({
               pickupZones={pickupZones}
               variant="sheet"
             />
-            <MemberOffer tenantSlug={tenant.slug} activitySlug={activity.slug} currency={tenant.currency} className="mt-5 px-5" />
           </SheetBody>
         </SheetContent>
       </Sheet>

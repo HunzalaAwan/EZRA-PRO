@@ -19,7 +19,6 @@ import {
   ShoppingCart,
   Smartphone,
   Sparkles,
-  Trophy,
   UserRound,
   X,
   type LucideIcon,
@@ -63,7 +62,6 @@ import {
 import { cn, formatCurrency, formatDateShort, formatDateTime, formatNumber, formatRelative, formatTime } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
-import { RecoveryAutomationCard } from './recovery-automation-card'
 
 /* ==========================================================================
    <AbandonedClient> — abandoned carts and what the follow-up brings back.
@@ -92,12 +90,10 @@ export interface AbandonedClientProps {
   rows: AbandonedCheckout[]
   currency: CurrencyCode
   nowIso: string
-  tenant: { id: string; slug: string }
-  activities: { slug: string; name: string }[]
   recoveryDiscountPercent: number
 }
 
-export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, activities, recoveryDiscountPercent }: AbandonedClientProps) {
+export function AbandonedClient({ rows: initialRows, currency, nowIso, recoveryDiscountPercent }: AbandonedClientProps) {
   const now = React.useMemo(() => new Date(nowIso), [nowIso])
   const [rows, setRows] = React.useState(initialRows)
   const [view, setView] = React.useState<View>('all')
@@ -263,13 +259,6 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, a
     const row = rows.find((entry) => entry.id === id)
     return row ? active(row) : false
   })
-
-  const showBy = (key: RecoveredBy) => {
-    const same = by === key
-    setBy(same ? null : key)
-    setView(same ? 'all' : 'recovered')
-    document.getElementById('carts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
 
   const showStage = (key: AbandonedStage) => {
     setStage(stage === key ? null : key)
@@ -437,11 +426,6 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, a
               <div className="mt-5 -mx-1">
                 <Sparkline values={stats.cumulative} width={560} height={64} color="var(--success)" fill showLastDot strokeWidth={2} className="h-16 w-full max-w-full" ariaLabel={`Money recovered, adding up over the last ${WINDOW_DAYS} days`} />
               </div>
-              <dl className="mt-5 grid grid-cols-3 gap-3">
-                <HeroSplit label="From the emails" value={money(stats.fromEmails, true)} hint={plural(stats.fromEmailsCount, 'booking')} tone="bg-success" />
-                <HeroSplit label="On their own" value={money(stats.own, true)} hint="before any email" tone="bg-info" />
-                <HeroSplit label="By your team" value={money(stats.team, true)} hint="after a personal follow-up" tone="bg-primary" />
-              </dl>
             </div>
             <div className="flex flex-col items-center justify-center gap-1 rounded-2xl border border-line-subtle bg-surface/70 px-6 py-4 backdrop-blur-sm">
               <RadialGauge value={stats.rate} size={160} label="Recovery rate" sublabel="of carts that closed" thresholds={{ warning: 20, good: 35 }} ariaLabel={`Recovery rate ${stats.rate}%`} />
@@ -453,69 +437,6 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, a
             <Tile icon={CircleCheck} label="Recovered" value={formatNumber(stats.recovered)} hint={`${stats.rate}% of closed carts`} onClick={() => { setView('recovered'); setBy(null) }} />
             <Tile icon={X} label="Lost" value={formatNumber(stats.lost)} hint={`${money(stats.lostValue, true)} not recovered`} onClick={() => { setView('lost'); setBy(null) }} />
           </div>
-        </Card>
-
-        <RecoveryAutomationCard tenant={tenant} nowIso={nowIso} activities={activities} />
-      </div>
-
-      {/* ---------- the emails, side by side ---------- */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card className="min-w-0 p-5 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">What each email brings back</h2>
-              <p className="mt-0.5 text-[0.8125rem] text-muted">Sent, opened, clicked and booked, for each step of the follow-up. Click one to see those guests.</p>
-            </div>
-          </div>
-          <ol className="mt-5 grid gap-3 md:grid-cols-3">
-            {stats.emails.map((email) => {
-              const isBest = email.key === stats.best.key && email.revenue > 0
-              const on = by === email.key
-              return (
-                <li key={email.key}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => showBy(email.key)}
-                    className={cn(
-                      'group flex h-full w-full flex-col rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-200',
-                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                      on ? 'border-primary/60 bg-primary-soft/40' : 'border-line bg-surface hover:border-line-strong hover:shadow-sm',
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2">
-                        <span className="grid size-7 place-items-center rounded-full bg-surface-sunken text-xs font-semibold text-foreground tabular-nums">{email.step}</span>
-                        <span className="text-sm font-semibold text-foreground">{email.name}</span>
-                      </span>
-                      {isBest ? (
-                        <Badge variant="success" size="sm">
-                          <Trophy aria-hidden="true" />
-                          Best
-                        </Badge>
-                      ) : email.offer ? (
-                        <Badge variant="warning" size="sm">
-                          <BadgePercent aria-hidden="true" />
-                          Code
-                        </Badge>
-                      ) : null}
-                    </span>
-                    <span className="mt-1 text-xs text-subtle">{email.when}</span>
-                    <span className="mt-4 flex items-baseline gap-2">
-                      <span className="font-display text-2xl leading-none font-semibold text-foreground tabular-nums">{money(email.revenue, true)}</span>
-                      <span className="text-xs text-muted">from {plural(email.booked, 'booking')}</span>
-                    </span>
-                    <span className="mt-4 flex flex-col gap-2">
-                      <Meter icon={Mail} label="Sent" value={email.sent} of={email.sent} tone="bg-line-strong" />
-                      <Meter icon={MailOpen} label="Opened" value={email.opened} of={email.sent} tone="bg-info" />
-                      <Meter icon={MousePointerClick} label="Clicked" value={email.clicked} of={email.sent} tone="bg-primary" />
-                      <Meter icon={CircleCheck} label="Booked" value={email.booked} of={email.sent} tone="bg-success" />
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
         </Card>
 
         {/* ---------- where they leave ---------- */}
@@ -699,19 +620,6 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, tenant, a
    Pieces
    ========================================================================== */
 
-function HeroSplit({ label, value, hint, tone }: { label: string; value: string; hint: string; tone: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="flex items-center gap-1.5 truncate text-xs text-muted">
-        <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone)} />
-        {label}
-      </dt>
-      <dd className="mt-1 text-lg font-semibold text-foreground tabular-nums">{value}</dd>
-      <dd className="truncate text-xs text-subtle">{hint}</dd>
-    </div>
-  )
-}
-
 function Tile({ icon: Icon, label, value, hint, onClick }: { icon: LucideIcon; label: string; value: string; hint: string; onClick?: () => void }) {
   const body = (
     <>
@@ -730,25 +638,6 @@ function Tile({ icon: Icon, label, value, hint, onClick }: { icon: LucideIcon; l
     </button>
   ) : (
     <div className={base}>{body}</div>
-  )
-}
-
-function Meter({ icon: Icon, label, value, of, tone }: { icon: LucideIcon; label: string; value: number; of: number; tone: string }) {
-  const share = pct(value, of)
-  return (
-    <span className="grid grid-cols-[5.25rem_minmax(0,1fr)_3.5rem] items-center gap-2 text-xs">
-      <span className="inline-flex items-center gap-1.5 text-muted">
-        <Icon className="size-3.5" aria-hidden="true" />
-        {label}
-      </span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
-        <span className={cn('block h-full rounded-full transition-[width] duration-500', tone)} style={{ width: `${of === 0 ? 0 : share}%` }} />
-      </span>
-      <span className="text-right text-foreground tabular-nums">
-        {formatNumber(value)}
-        {label !== 'Sent' ? <span className="text-subtle"> · {share}%</span> : null}
-      </span>
-    </span>
   )
 }
 
