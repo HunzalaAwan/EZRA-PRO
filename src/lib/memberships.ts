@@ -286,7 +286,7 @@ export function clock(hhmm: string): string {
 
 export const BLANK_SCHEDULE: PlanSchedule = { mode: 'anytime', slots: [], startsOn: '', endsOn: '', note: '' }
 export const BLANK_REQUIREMENTS: PlanRequirements = { minAge: 0, maxAge: 0, items: [], waiver: false, waiverText: '' }
-export const BLANK_POLICY: PlanPolicy = { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 8, pauseFee: 0, transfer: false, text: '' }
+export const BLANK_POLICY: PlanPolicy = { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' }
 
 export const BLANK_PLAN: MembershipPlan = {
   id: '',
@@ -335,9 +335,9 @@ export function normalizePlan(input: Record<string, unknown>): MembershipPlan {
     badge: text(raw.badge),
     color: (['lagoon', 'coral', 'sunset', 'reef', 'ink'] as const).includes(raw.color as PlanColor) ? (raw.color as PlanColor) : 'lagoon',
     highlights: lines(raw.highlights),
-    sessions: Math.max(0, num(raw.sessions)),
-    perDay: Math.max(0, num(raw.perDay)),
-    guestPasses: Math.max(0, num(raw.guestPasses)),
+    sessions: 0,
+    perDay: 0,
+    guestPasses: 0,
     prices: prices.length > 0 ? prices.map((price, index) => ({ id: text(price.id, `price_${index}`), label: text(price.label, EVERY_LABEL[price.every] ?? 'Price'), amount: Math.max(0, price.amount), every: price.every in EVERY_LABEL ? price.every : 'month' })) : BLANK_PLAN.prices,
     joinFee: Math.max(0, num(raw.joinFee)),
     trialDays: kind === 'course' ? 0 : Math.max(0, num(raw.trialDays)),
@@ -361,8 +361,8 @@ export function normalizePlan(input: Record<string, unknown>): MembershipPlan {
       refund: policy.refund === 'cooling_off' || policy.refund === 'prorated' ? policy.refund : 'none',
       coolingOffDays: Math.max(1, num(policy.coolingOffDays, 14)),
       pause: policy.pause !== false,
-      pauseMaxWeeks: Math.max(1, num(policy.pauseMaxWeeks, 8)),
-      pauseFee: Math.max(0, num(policy.pauseFee)),
+      pauseMaxWeeks: 52,
+      pauseFee: 0,
       transfer: Boolean(policy.transfer),
       text: text(policy.text),
     },
@@ -547,7 +547,7 @@ export function policyLines(plan: MembershipPlan, currency: CurrencyCode, every:
   const refunds = [refundLine(plan)]
   const pausing: string[] = []
   if (plan.kind !== 'course' && every !== 'once') {
-    if (policy.pause) pausing.push(`Pause for up to ${plural(policy.pauseMaxWeeks, 'week')} at a time${policy.pauseFee > 0 ? `, ${formatCurrency(policy.pauseFee, currency)} each time` : ', free'}. No charges while paused.`)
+    if (policy.pause) pausing.push('You can pause your plan. No charges while paused.')
     else pausing.push('This plan can’t be paused.')
   }
   if (policy.transfer) pausing.push('You can hand the rest of your plan to someone else.')
@@ -886,9 +886,9 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       kind: 'access',
       tagline: 'Full access to the gym floor, every day we’re open.',
       description: 'Train whenever suits you, with the full gym floor, free weights and changing rooms. Start with an induction and a training plan from our team.',
-      highlights: ['Full gym floor and free weights', 'Induction and a training plan', 'Changing rooms and lockers', 'Bring a friend once a month'],
+      highlights: ['Full gym floor and free weights', 'Induction and a training plan', 'Changing rooms and lockers', 'Members’ prices in the shop'],
       sessions: 0,
-      guestPasses: 1,
+      guestPasses: 0,
       prices: [
         { id: newId('price'), label: 'Monthly', amount: 4900, every: 'month' },
         { id: newId('price'), label: 'Yearly', amount: 49000, every: 'year' },
@@ -896,7 +896,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       joinFee: 2500,
       schedule: { ...BLANK_SCHEDULE, mode: 'hours', slots: [...weekdays('06:00', '22:00'), ...weekend('08:00', '20:00')], note: 'Reduced hours on public holidays.' },
       requirements: { ...BLANK_REQUIREMENTS, minAge: 16, items: ['An induction before your first visit'], waiver: true, waiverText: 'I am fit to exercise and will follow the gym rules and staff instructions.' },
-      policy: { ...BLANK_POLICY, minimumPeriods: 3, noticeDays: 30, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 8 },
+      policy: { ...BLANK_POLICY, minimumPeriods: 3, noticeDays: 30, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -908,9 +908,9 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       kind: 'access',
       tagline: 'A year of club life, the facilities and members’ events.',
       description: 'Use the club’s facilities all year, join members’ events and bring guests along.',
-      highlights: ['Use of all club facilities', 'Members’ events and socials', 'Guest passes every year', 'Members’ prices at the bar and shop'],
+      highlights: ['Use of all club facilities', 'Members’ events and socials', 'Members’ prices on lessons and kit', 'Members’ prices at the bar and shop'],
       sessions: 0,
-      guestPasses: 6,
+      guestPasses: 0,
       prices: [
         { id: newId('price'), label: 'Yearly', amount: 60000, every: 'year' },
         { id: newId('price'), label: 'Monthly', amount: 5500, every: 'month' },
@@ -931,11 +931,11 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       tagline: 'A lesson a week with the same teacher.',
       description: 'Four lessons a month at a time that suits you, with progress notes after each one.',
       highlights: ['Same teacher every week', 'Progress notes after each lesson', 'Reschedule with 24 hours’ notice'],
-      sessions: 4,
-      perDay: 1,
+      sessions: 0,
+      perDay: 0,
       prices: [{ id: newId('price'), label: 'Monthly', amount: 12000, every: 'month' }],
       schedule: { ...BLANK_SCHEDULE, mode: 'anytime', note: 'Lesson times are agreed with your teacher.' },
-      policy: { ...BLANK_POLICY, noticeDays: 14, refund: 'prorated', pause: true, pauseMaxWeeks: 4 },
+      policy: { ...BLANK_POLICY, noticeDays: 14, refund: 'prorated', pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -949,7 +949,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       description: 'Come to any class on the weekly timetable. Book your spot ahead or just turn up.',
       highlights: ['Every class on the timetable', 'Mats and equipment provided', 'Members-only workshops'],
       sessions: 0,
-      perDay: 2,
+      perDay: 0,
       prices: [
         { id: newId('price'), label: 'Monthly', amount: 15900, every: 'month' },
         { id: newId('price'), label: 'Every 3 months', amount: 42900, every: 'quarter' },
@@ -961,7 +961,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
         slots: [slot(1, '07:00', '08:00', 'Morning flow'), slot(1, '18:30', '19:30', 'Strength'), slot(3, '18:30', '19:30', 'Beginners'), slot(5, '07:00', '08:00', 'Morning flow'), slot(6, '09:00', '10:30', 'Weekend class')],
       },
       requirements: { ...BLANK_REQUIREMENTS, items: ['Tell us about any injuries before your first class'] },
-      policy: { ...BLANK_POLICY, noticeDays: 0, refund: 'none', pause: true, pauseMaxWeeks: 6 },
+      policy: { ...BLANK_POLICY, noticeDays: 0, refund: 'none', pause: true, pauseMaxWeeks: 52 },
     }),
   },
   {
@@ -974,7 +974,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
       tagline: 'A term of coached sessions for young people.',
       description: 'Twelve weeks of coaching in small groups, grouped by age and level, with a progress report at the end of term.',
       highlights: ['Small groups by age and level', 'Qualified, background-checked coaches', 'Progress report at the end of term', 'Kit provided'],
-      sessions: 24,
+      sessions: 0,
       prices: [
         { id: newId('price'), label: 'Pay for the term', amount: 36000, every: 'once' },
         { id: newId('price'), label: 'Monthly', amount: 13000, every: 'month' },
@@ -1002,10 +1002,10 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       image: '/photos/sol-floaters.jpg',
       badge: 'Most popular',
       color: 'lagoon',
-      highlights: ['8 coached sessions a month', 'Board and wetsuit included', 'Monthly video feedback', 'Bring a friend once a month'],
-      sessions: 8,
-      perDay: 1,
-      guestPasses: 1,
+      highlights: ['8 coached sessions a month', 'Board and wetsuit included', 'Monthly video feedback', 'Members’ prices in the shop'],
+      sessions: 0,
+      perDay: 0,
+      guestPasses: 0,
       prices: [
         { id: 'price_surf_m', label: 'Monthly', amount: 14900, every: 'month' },
         { id: 'price_surf_q', label: 'Every 3 months', amount: 39900, every: 'quarter' },
@@ -1023,7 +1023,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
         note: 'If the sea is too rough, we move the session to the next calm day.',
       },
       requirements: { minAge: 16, maxAge: 0, items: ['Able to swim 50 m in the sea', 'Some surfing before, or our beginner lesson'], waiver: true, waiverText: 'I can swim, I am fit to surf, and I will follow the coaches’ safety instructions.' },
-      policy: { minimumPeriods: 3, noticeDays: 14, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 8, pauseFee: 0, transfer: false, text: '' },
+      policy: { minimumPeriods: 3, noticeDays: 14, refund: 'cooling_off', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
       reminderDays: 3,
     }),
     normalizePlan({
@@ -1031,13 +1031,13 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       name: 'Paddle unlimited',
       kind: 'access',
       tagline: 'Take a kayak or paddleboard out whenever we’re open.',
-      description: 'Walk up to the rental desk, show your name and head out. Any kayak or paddleboard, every day, with a guest pass to share.',
+      description: 'Walk up to the rental desk, show your name and head out. Any kayak or paddleboard, every day.',
       image: '/photos/hero-kayak-bay.jpg',
       color: 'reef',
-      highlights: ['Any kayak or paddleboard', 'Skip the queue at the desk', 'Free dry bag', '2 guest passes a month'],
+      highlights: ['Any kayak or paddleboard', 'Skip the queue at the desk', 'Free dry bag', 'Members’ prices in the shop'],
       sessions: 0,
-      perDay: 1,
-      guestPasses: 2,
+      perDay: 0,
+      guestPasses: 0,
       prices: [
         { id: 'price_paddle_m', label: 'Monthly', amount: 7900, every: 'month' },
         { id: 'price_paddle_y', label: 'Yearly', amount: 79000, every: 'year' },
@@ -1045,7 +1045,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       trialDays: 7,
       schedule: { mode: 'hours', slots: [1, 2, 3, 4, 5, 6, 0].map((day) => ({ id: `slot_p${day}`, day, from: '07:00', to: '18:00', label: '' })), startsOn: '', endsOn: '', note: 'Boards go out until an hour before closing.' },
       requirements: { minAge: 12, maxAge: 0, items: ['Under 16s paddle with an adult'], waiver: true, waiverText: 'I will wear a buoyancy aid and stay inside the marked area.' },
-      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 12, pauseFee: 0, transfer: false, text: '' },
+      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'none', coolingOffDays: 14, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
       reminderDays: 3,
     }),
     normalizePlan({
@@ -1058,7 +1058,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       badge: 'Term starts soon',
       color: 'sunset',
       highlights: ['24 coached sessions', 'Groups of 6 at most', 'Wetsuit and board included', 'Progress report and family session'],
-      sessions: 24,
+      sessions: 0,
       prices: [
         { id: 'price_academy_once', label: 'Pay for the term', amount: 42000, every: 'once' },
         { id: 'price_academy_m', label: 'Monthly', amount: 15000, every: 'month' },
@@ -1074,7 +1074,7 @@ function demoPlans(todayKey: string): MembershipPlan[] {
         note: 'No sessions on public holidays; they’re made up at the end of term.',
       },
       requirements: { minAge: 8, maxAge: 14, items: ['A parent or guardian signs up', 'Able to swim 25 m'], waiver: true, waiverText: 'As parent or guardian I agree to my child taking part and confirm they can swim 25 m.' },
-      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'cooling_off', coolingOffDays: 7, pause: false, pauseMaxWeeks: 8, pauseFee: 0, transfer: true, text: 'Missed sessions can be made up in another group the same week.' },
+      policy: { minimumPeriods: 0, noticeDays: 0, refund: 'cooling_off', coolingOffDays: 7, pause: false, pauseMaxWeeks: 52, pauseFee: 0, transfer: true, text: 'Missed sessions can be made up in another group the same week.' },
       memberLimit: 18,
       reminderDays: 5,
     }),

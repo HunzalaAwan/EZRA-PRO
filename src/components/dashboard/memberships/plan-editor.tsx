@@ -97,7 +97,6 @@ export function PlanEditor({
   const setPolicy = (patch: Partial<MembershipPlan['policy']>) => setDraft((current) => ({ ...current, policy: { ...current.policy, ...patch } }))
   const course = draft.kind === 'course'
   const recurring = draft.prices.some((price) => price.every !== 'once')
-  const [one, many] = KIND_META[draft.kind].unit
 
   const problems = {
     name: draft.name.trim().length < 2 ? 'Give the plan a name' : null,
@@ -316,27 +315,10 @@ export function PlanEditor({
             </Section>
 
             {/* ---------- included ---------- */}
-            <Section id="pe-included" title="What’s included" description="The highlights customers see first, and the limits the desk checks at check-in.">
+            <Section id="pe-included" title="What’s included" description="The highlights customers see first.">
               <Field label="Highlights" description="One per line: facilities, coaching, kit, perks.">
                 <LinesEditor label="Highlight" value={draft.highlights} onChange={(highlights) => set({ highlights })} placeholder={course ? 'Progress report at the end of term' : 'Changing rooms and lockers'} max={8} />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label={course ? `${many[0].toUpperCase()}${many.slice(1)} in the course` : `${many[0].toUpperCase()}${many.slice(1)} each period`} description={course ? 'For the record; 0 for every session.' : '0 for unlimited.'}>
-                  {(control) => <Input {...control} inputMode="numeric" value={draft.sessions ? String(draft.sessions) : ''} onChange={(event) => set({ sessions: int(event.target.value, 0, 500) })} placeholder="Unlimited" />}
-                </Field>
-                <Field label={`Most in one day`} description="0 for no limit.">
-                  {(control) => <Input {...control} inputMode="numeric" suffix={many} value={draft.perDay ? String(draft.perDay) : ''} onChange={(event) => set({ perDay: int(event.target.value, 0, 20) })} placeholder="No limit" />}
-                </Field>
-                <Field label="Guest passes" description={course ? 'Over the course.' : 'Each period.'}>
-                  {(control) => <Input {...control} inputMode="numeric" value={draft.guestPasses ? String(draft.guestPasses) : ''} onChange={(event) => set({ guestPasses: int(event.target.value, 0, 50) })} placeholder="None" />}
-                </Field>
-              </div>
-              <p className="text-xs text-subtle">
-                Members get {draft.sessions > 0 ? plural(draft.sessions, one, many) : `unlimited ${many}`}
-                {course ? ' over the course' : ' each period'}
-                {draft.perDay > 0 ? `, at most ${plural(draft.perDay, one, many)} a day` : ''}
-                {draft.guestPasses > 0 ? `, and ${plural(draft.guestPasses, 'guest pass', 'guest passes')}` : ''}.
-              </p>
             </Section>
 
             {/* ---------- schedule ---------- */}
@@ -423,19 +405,7 @@ export function PlanEditor({
                 </Field>
               ) : null}
               {!course && recurring ? (
-                <>
-                  <SwitchRow checked={draft.policy.pause} onChange={(pause) => setPolicy({ pause })} label="Members can pause" description="No charges and no visits while paused; the renewal day moves on." />
-                  {draft.policy.pause ? (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <Field label="Longest pause">
-                        {(control) => <Input {...control} inputMode="numeric" suffix="weeks" value={String(draft.policy.pauseMaxWeeks)} onChange={(event) => setPolicy({ pauseMaxWeeks: int(event.target.value, 1, 52) })} />}
-                      </Field>
-                      <Field label="Fee for each pause" optional>
-                        {(control) => <Input {...control} inputMode="decimal" suffix={currency} value={toMajor(draft.policy.pauseFee)} onChange={(event) => setPolicy({ pauseFee: toMinor(event.target.value) })} placeholder="Free" />}
-                      </Field>
-                    </div>
-                  ) : null}
-                </>
+                <SwitchRow checked={draft.policy.pause} onChange={(pause) => setPolicy({ pause })} label="Members can pause" description="No charges and no visits while paused; the renewal day moves on." />
               ) : null}
               <SwitchRow checked={draft.policy.transfer} onChange={(transfer) => setPolicy({ transfer })} label="Members can transfer their plan" description="Hand the rest of it to someone else, for example a friend or a sibling." />
               <Field label="Anything else" optional>

@@ -428,12 +428,11 @@ function Body({
 
 /* ---------- pause ---------- */
 
-function PauseDialog({ member, plan, currency, todayKey, onClose, onUpdate }: { member: Member; plan: MembershipPlan; currency: CurrencyCode; todayKey: string; onClose: () => void; onUpdate: (patch: Partial<Member>) => void }) {
+function PauseDialog({ member, plan, todayKey, onClose, onUpdate }: { member: Member; plan: MembershipPlan; currency: CurrencyCode; todayKey: string; onClose: () => void; onUpdate: (patch: Partial<Member>) => void }) {
   const max = plan.policy.pauseMaxWeeks
   const [weeks, setWeeks] = React.useState(String(Math.min(2, max)))
   const [override, setOverride] = React.useState(!plan.policy.pause)
-  const [fee, setFee] = React.useState(toMajor(plan.policy.pauseFee))
-  const count = int(weeks, 1, override ? 52 : max)
+  const count = int(weeks, 1, max)
   const until = addDaysKey(todayKey, count * 7)
   const allowed = plan.policy.pause || override
   return (
@@ -441,7 +440,7 @@ function PauseDialog({ member, plan, currency, todayKey, onClose, onUpdate }: { 
       <DialogContent size="sm">
         <DialogHeader divider>
           <DialogTitle>Pause {member.name.split(' ')[0]}’s plan</DialogTitle>
-          <DialogDescription>{plan.policy.pause ? `${plan.name} allows up to ${plural(max, 'week')} at a time${plan.policy.pauseFee > 0 ? `, ${formatCurrency(plan.policy.pauseFee, currency)} each time` : ''}.` : `${plan.name} doesn’t allow pausing.`}</DialogDescription>
+          <DialogDescription>{plan.policy.pause ? `No charges and no visits while paused.` : `${plan.name} doesn’t allow pausing.`}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4 py-4">
           {!plan.policy.pause ? (
@@ -452,11 +451,8 @@ function PauseDialog({ member, plan, currency, todayKey, onClose, onUpdate }: { 
           ) : null}
           {allowed ? (
             <>
-              <Field label="How long" description={override ? 'Up to a year.' : `Up to ${plural(max, 'week')}.`}>
+              <Field label="How long" description="Up to a year.">
                 {(control) => <Input {...control} inputMode="numeric" suffix="weeks" value={weeks} onChange={(event) => setWeeks(event.target.value)} />}
-              </Field>
-              <Field label="Pause fee" optional>
-                {(control) => <Input {...control} inputMode="decimal" suffix={currency} value={fee} onChange={(event) => setFee(event.target.value)} placeholder="Free" />}
               </Field>
               <p className="rounded-xl bg-surface-sunken px-3.5 py-2.5 text-sm text-muted">
                 Paused from today until {dateWords(until)}. No charges and no visits in between; renewals carry on after.
@@ -472,9 +468,8 @@ function PauseDialog({ member, plan, currency, todayKey, onClose, onUpdate }: { 
             size="sm"
             disabled={!allowed}
             onClick={() => {
-              const charged = toMinor(fee)
               onUpdate({ status: 'paused', pausedFrom: todayKey, pausedUntil: until })
-              toast.success(`Paused until ${dateWords(until)}`, { description: charged > 0 ? `${formatCurrency(charged, currency)} pause fee charged.` : undefined })
+              toast.success(`Paused until ${dateWords(until)}`)
               onClose()
             }}
           >

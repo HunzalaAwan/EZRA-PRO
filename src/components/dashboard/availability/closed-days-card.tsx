@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { CalendarOff, Plus, Trash2 } from 'lucide-react'
+import { CalendarOff, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -140,6 +140,47 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
     })
   }
 
+  /* ---------- the calendar: click a day to close it, again to open it ---------- */
+
+  const [month, setMonth] = React.useState(() => ({ year: Number(todayKey.slice(0, 4)), month: Number(todayKey.slice(5, 7)) - 1 }))
+  const [clickReason, setClickReason] = React.useState('')
+
+  const closedOn = React.useMemo(() => {
+    const map = new Map<string, BusinessClosure>()
+    for (const closure of closures) for (const dateKey of closure.dates) map.set(dateKey, closure)
+    return map
+  }, [closures])
+
+  const toggleDay = (dateKey: string) => {
+    if (dateKey < todayKey) return
+    const current = latest.current
+    const list = current.closures ?? []
+    const owner = list.find((entry) => entry.dates.includes(dateKey))
+    const label = `${weekdayDay(dateKey)}, ${dateKey.slice(0, 4)}`
+    if (owner) {
+      const rest = owner.dates.filter((entry) => entry !== dateKey)
+      const next = rest.length > 0 ? list.map((entry) => (entry.id === owner.id ? { ...entry, dates: rest } : entry)) : list.filter((entry) => entry.id !== owner.id)
+      if (!save({ ...current, closures: next })) return
+      toast('Open again', {
+        description: label,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            const now = latest.current
+            save({ ...now, closures: [...(now.closures ?? []).filter((entry) => entry.id !== owner.id), owner] })
+          },
+        },
+      })
+      return
+    }
+    const closure: BusinessClosure = { id: `closure_${Date.now().toString(36)}`, dates: [dateKey], reason: clickReason.trim() }
+    if (!save({ ...current, closures: [...list, closure] })) return
+    const booked = bookedByDay?.[dateKey] ?? 0
+    toast.success('Closed day added', {
+      description: booked > 0 ? `${label} · ${booked} booked ${pluralize(booked, 'time slot')} still ${booked === 1 ? 'runs' : 'run'}` : label,
+    })
+  }
+
   /* ---------- public holidays ---------- */
 
   const country = holidayCountryOf(tenant.country)
@@ -150,6 +191,12 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
   const [showList, setShowList] = React.useState(false)
   const holidays = React.useMemo(() => (country ? holidaysFor(country, year) : []), [country, year])
   const holidaysThisYear = React.useMemo(() => (country ? holidaysFor(country, thisYear).length : 0), [country, thisYear])
+
+  const monthHolidays = React.useMemo(() => {
+    const map = new Map<string, string>()
+    if (country && holidaysOn) for (const holiday of holidaysFor(country, month.year)) map.set(holiday.dateKey, holiday.name)
+    return map
+  }, [country, holidaysOn, month.year])
 
   const setHolidays = (enabled: boolean) => {
     if (!country) return
@@ -167,7 +214,7 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
             <CalendarOff className="size-4 text-primary" aria-hidden="true" />
             Closed days &amp; holidays
           </CardTitle>
-          <CardDescription>Applies to every activity unless it runs on closed days.</CardDescription>
+          <CardDescription>Click a day to close it, or add a range. Applies to every activity unless it runs on closed days.</CardDescription>
         </div>
         {!adding ? (
           <Button variant="outline" size="sm" leftIcon={<Plus />} onClick={openForm}>
@@ -177,10 +224,27 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
       </CardHeader>
 
       <CardContent className="flex flex-col gap-5 pt-0">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <MonthCalendar
+          year={month.year}
+          month={month.month}
+          todayKey={todayKey}
+          closedOn={closedOn}
+          holidays={monthHolidays}
+          bookedByDay={bookedByDay}
+          onMonth={(delta) => setMonth((at) => {
+            const next = new Date(at.year, at.month + delta, 1)
+            return { year: next.getFullYear(), month: next.getMonth() }
+          })}
+          onToggle={toggleDay}
+          reason={clickReason}
+          onReason={setClickReason}
+        />
+        <div className="flex min-w-0 flex-col gap-3">
         {adding ? (
           <div ref={formRef} className="flex flex-col gap-2">
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-sunken/50 p-3.5 lg:flex-row lg:items-end">
-              <div className="grid grid-cols-2 gap-3 lg:w-80 lg:shrink-0">
+            <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-sunken/50 p-3.5 2xl:flex-row 2xl:items-end">
+              <div className="grid grid-cols-2 gap-3 2xl:w-80 2xl:shrink-0">
                 <Field label="From" error={error ?? undefined}>
                   {(control) => (
                     <Input
@@ -228,7 +292,7 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
                   />
                 )}
               </Field>
-              <div className="flex items-center gap-2 lg:pb-px">
+              <div className="flex items-center gap-2 2xl:pb-px">
                 <Button size="sm" onClick={add}>
                   Add
                 </Button>
@@ -272,8 +336,10 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
             })}
           </ul>
         ) : !adding ? (
-          <p className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-subtle">No closed days</p>
+          <p className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-sm text-subtle">No closed days. Click a day on the calendar to close it.</p>
         ) : null}
+        </div>
+        </div>
 
         <Separator />
 
@@ -325,5 +391,126 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/* ---------- a month to click: closed, holiday, booked ---------- */
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const HEAD = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+
+const keyOf = (year: number, month: number, day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+
+function MonthCalendar({
+  year,
+  month,
+  todayKey,
+  closedOn,
+  holidays,
+  bookedByDay,
+  onMonth,
+  onToggle,
+  reason,
+  onReason,
+}: {
+  year: number
+  month: number
+  todayKey: string
+  closedOn: Map<string, BusinessClosure>
+  holidays: Map<string, string>
+  bookedByDay?: Record<string, number>
+  onMonth: (delta: number) => void
+  onToggle: (dateKey: string) => void
+  reason: string
+  onReason: (reason: string) => void
+}) {
+  const days = new Date(year, month + 1, 0).getDate()
+  // Monday first: blanks before the 1st.
+  const lead = (new Date(year, month, 1).getDay() + 6) % 7
+  const cells: (string | null)[] = [...Array.from({ length: lead }, () => null), ...Array.from({ length: days }, (_, index) => keyOf(year, month, index + 1))]
+  const atStart = keyOf(year, month, days) < todayKey.slice(0, 7) + '-01'
+  const thisMonth = todayKey.slice(0, 7) === keyOf(year, month, 1).slice(0, 7)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <IconButton variant="outline" size="sm" aria-label="Previous month" disabled={thisMonth || atStart} onClick={() => onMonth(-1)}>
+          <ChevronLeft />
+        </IconButton>
+        <span className="text-sm font-semibold text-foreground">
+          {MONTH_NAMES[month]} {year}
+        </span>
+        <IconButton variant="outline" size="sm" aria-label="Next month" onClick={() => onMonth(1)}>
+          <ChevronRight />
+        </IconButton>
+      </div>
+
+      <div>
+        <div className="grid grid-cols-7 gap-1 pb-1">
+          {HEAD.map((label, index) => (
+            <span key={`${label}-${index}`} className="text-center text-xs font-semibold text-subtle">
+              {label}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-1">
+          {cells.map((dateKey, index) => {
+            if (!dateKey) return <span key={`blank-${index}`} aria-hidden="true" />
+            const closure = closedOn.get(dateKey)
+            const holiday = holidays.get(dateKey)
+            const past = dateKey < todayKey
+            const today = dateKey === todayKey
+            const booked = bookedByDay?.[dateKey] ?? 0
+            const label = `${weekdayDay(dateKey)}, ${dateKey.slice(0, 4)}${closure ? ` — closed${closure.reason ? `: ${closure.reason}` : ''}` : holiday ? ` — ${holiday}` : ''}${booked > 0 ? ` · ${booked} booked` : ''}`
+            return (
+              <button
+                key={dateKey}
+                type="button"
+                disabled={past}
+                aria-pressed={Boolean(closure)}
+                aria-label={label}
+                title={label}
+                onClick={() => onToggle(dateKey)}
+                className={cn(
+                  'relative grid aspect-square place-items-center rounded-lg text-xs font-medium tabular transition-colors',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                  past ? 'cursor-not-allowed text-faint' : 'text-foreground',
+                  closure ? 'bg-danger-soft text-danger ring-1 ring-danger/40' : holiday ? 'bg-warning-soft text-warning' : !past && 'hover:bg-surface-sunken',
+                  today && !closure && 'ring-1 ring-primary/50',
+                  past && closure && 'opacity-50',
+                )}
+              >
+                {Number(dateKey.slice(8, 10))}
+                {closure ? <span aria-hidden="true" className="absolute inset-x-2 top-1/2 h-px -translate-y-1/2 rotate-[-24deg] bg-danger/60" /> : null}
+                {booked > 0 && !past ? <span aria-hidden="true" className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-subtle">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-sm bg-danger-soft ring-1 ring-danger/40" />
+          Closed
+        </span>
+        {holidays.size > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-2.5 rounded-sm bg-warning-soft" />
+            Public holiday
+          </span>
+        ) : null}
+        {bookedByDay ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+            Has bookings
+          </span>
+        ) : null}
+      </div>
+
+      <Field label="Reason for the days you click" optional>
+        {(control) => <Input {...control} size="sm" value={reason} maxLength={80} placeholder="e.g. Staff holiday" onChange={(event) => onReason(event.target.value)} />}
+      </Field>
+    </div>
   )
 }
