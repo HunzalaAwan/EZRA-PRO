@@ -12,13 +12,13 @@ import { formatCurrency } from '@/lib/utils'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Unfinished bookings',
-  description: 'Guests who picked a date and spots but did not pay, and the reminders that bring them back.',
+  title: 'Abandoned carts',
+  description: 'People who left checkout without paying, the follow-up emails they got, and who came back.',
 }
 
 /* ==========================================================================
-   /dashboard/abandoned — every checkout that stopped before payment, with
-   what it was worth, where it stopped, and one click to follow up.
+   /dashboard/abandoned — abandoned carts: every checkout that stopped before
+   payment, the follow-up emails each one got, and who came back.
    ========================================================================== */
 
 export default async function AbandonedPage() {
@@ -31,8 +31,8 @@ export default async function AbandonedPage() {
   return (
     <>
       <PageHeader
-        title="Unfinished bookings"
-        description={`${open.length} ${open.length === 1 ? 'guest' : 'guests'} picked a date and spots but did not pay, worth ${formatCurrency(openValue, tenant.currency, { compact: true })}. Most come back after one reminder.`}
+        title="Abandoned carts"
+        description={`${open.length} ${open.length === 1 ? 'cart' : 'carts'} worth ${formatCurrency(openValue, tenant.currency, { compact: true })} ${open.length === 1 ? 'is' : 'are'} still in the follow-up. See which emails bring people back, and step in yourself when it matters.`}
       />
       <AbandonedClient rows={rows} currency={tenant.currency} nowIso={NOW_ISO} tenant={{ id: tenant.id, slug: tenant.slug }} activities={activities} recoveryDiscountPercent={10} />
     </>

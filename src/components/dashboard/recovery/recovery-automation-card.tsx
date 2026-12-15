@@ -86,7 +86,7 @@ export function RecoveryAutomationCard({ tenant, nowIso, activities }: { tenant:
       <Card className="h-fit">
         <CardHeader>
           <CardTitle className="text-sm">Automatic recovery</CardTitle>
-          <CardDescription>No automation follows up on unfinished bookings yet.</CardDescription>
+          <CardDescription>No automation follows up on abandoned carts yet.</CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild variant="outline" size="sm">

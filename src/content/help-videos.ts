@@ -140,7 +140,7 @@ export const HELP_VIDEOS: Record<string, HelpVideoEntry> = {
   '/dashboard/marketing/forms': { title: 'How sign-up forms work', url: '' },
   '/dashboard/marketing/templates': { title: 'How email templates work', url: '' },
   '/dashboard/marketing/settings': { title: 'How Marketing settings work', url: '' },
-  '/dashboard/abandoned': { title: 'How Unfinished bookings works', url: '' },
+  '/dashboard/abandoned': { title: 'How Abandoned carts works', url: '' },
   '/dashboard/payments': {
     title: 'How Payments works',
     url: '',

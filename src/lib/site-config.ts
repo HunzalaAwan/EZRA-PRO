@@ -227,7 +227,7 @@ export const DASHBOARD_NAV: DashboardNavSection[] = [
       { label: 'Analytics', href: '/dashboard/analytics', icon: 'ChartSpline' },
       { label: 'Guests', href: '/dashboard/customers', icon: 'Users' },
       { label: 'Marketing', href: '/dashboard/marketing', icon: 'Megaphone' },
-      { label: 'Unfinished bookings', href: '/dashboard/abandoned', icon: 'ShoppingCart', countKey: 'abandonedCarts' },
+      { label: 'Abandoned carts', href: '/dashboard/abandoned', icon: 'ShoppingCart', countKey: 'abandonedCarts' },
       { label: 'Payments', href: '/dashboard/payments', icon: 'CreditCard' },
       { label: 'Reviews', href: '/dashboard/reviews', icon: 'Star' },
     ],
