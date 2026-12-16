@@ -1,12 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowUpRight, Landmark } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 
 import { CountUp } from '@/components/motion/count-up'
 import { CardAurora } from '@/components/dashboard/overview/card-aurora'
 import type { PayoutBalance } from '@/components/dashboard/payments/payout-summary'
-import { cn, formatCurrency, formatNumber, pluralize } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
 /* ==========================================================================
@@ -55,69 +55,82 @@ export function PayoutCard({ balance, currency, className }: PayoutCardProps) {
   const figures: { label: string; value: string }[] = [
     {
       label: 'In transit',
-      value: formatCurrency(balance.inTransit, currency),
+      value: formatCurrency(balance.inTransit, currency, { compact: true }),
     },
     {
       label: 'Paid this month',
-      value: formatCurrency(balance.paidOutThisMonth, currency),
+      value: formatCurrency(balance.paidOutThisMonth, currency, { compact: true }),
     },
     {
-      label: 'Fees · 30 days',
+      label: 'Fees, 30 days',
       value: formatCurrency(balance.processingFees, currency, { compact: true }),
     },
   ]
 
   return (
+    // A bank card: 85.6 × 54 mm, so 1.586 : 1 at any width. Type, spacing and
+    // the chip scale with the card (cqw), so it looks the same small or large.
     <section
       aria-label="Payouts"
       className={cn(
-        'relative isolate flex flex-col overflow-hidden rounded-2xl bg-[oklch(0.205_0.075_286)] p-5 text-white shadow-md sm:p-6',
+        '@container relative isolate mx-auto flex aspect-[1.586/1] w-full max-w-[30rem] flex-col overflow-hidden rounded-2xl bg-[oklch(0.205_0.075_286)] text-white shadow-md',
         className,
       )}
     >
       <CardAurora tone="dark" fields={3} colors={FIELDS} ground={GROUND} ringColors={RING} intensity={0.85} />
 
-      {/* ---------- what lands next ---------- */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-[0.12em] text-white/70 uppercase">Next payout</p>
-          <p className="mt-1 text-[0.8125rem] text-white/85">Arrives {arrives(balance.nextPayoutAt)}</p>
-        </div>
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/16 text-white ring-1 ring-white/20 ring-inset backdrop-blur-sm">
-          <Landmark aria-hidden="true" className="size-4" strokeWidth={1.9} />
-        </span>
-      </div>
-
-      <CountUp
-        value={balance.nextPayoutAmount}
-        format="currency"
-        currency={currency}
-        duration={1.3}
-        className="mt-6 block font-display text-[2.25rem] leading-none font-semibold tracking-[-0.035em] text-white"
-      />
-      <p className="mt-3 font-mono text-[0.8125rem] tracking-[0.08em] text-white/75">{balance.destination}</p>
-
-      {/* ---------- the money around it ---------- */}
-      <dl className="mt-auto grid grid-cols-3 gap-4 border-t border-white/18 pt-4">
-        {figures.map((figure) => (
-          <div key={figure.label} className="min-w-0">
-            <dt className="truncate text-xs font-medium text-white/65">{figure.label}</dt>
-            <dd className="mt-1 font-display text-lg leading-none font-semibold whitespace-nowrap text-white tabular-nums">{figure.value}</dd>
+      <div className="flex h-full flex-col justify-between p-[6cqw]">
+        {/* ---------- top: what it is, and the way to the payouts ---------- */}
+        <div className="flex items-start justify-between gap-[3cqw]">
+          <div className="min-w-0">
+            <p className="truncate text-[clamp(0.625rem,3cqw,0.75rem)] font-semibold tracking-[0.12em] text-white/70 uppercase">Next payout</p>
+            <p className="mt-[1cqw] truncate text-[clamp(0.6875rem,3.4cqw,0.8125rem)] text-white/85">Arrives {arrives(balance.nextPayoutAt)}</p>
           </div>
-        ))}
-      </dl>
+          <Link
+            href="/dashboard/payments"
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 rounded-full bg-white/16 px-[3cqw] py-[1.4cqw] text-[clamp(0.6875rem,3.2cqw,0.8125rem)] font-semibold text-white ring-1 ring-white/20 ring-inset backdrop-blur-sm',
+              'transition-colors duration-200 hover:bg-white/26',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+            )}
+          >
+            Payouts
+            <ArrowUpRight aria-hidden="true" className="size-[clamp(0.75rem,3.2cqw,0.875rem)]" />
+          </Link>
+        </div>
 
-      <Link
-        href="/dashboard/payments"
-        className={cn(
-          'mt-5 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full bg-white/16 px-3.5 text-[0.8125rem] font-semibold text-white ring-1 ring-white/20 ring-inset backdrop-blur-sm',
-          'transition-colors duration-200 hover:bg-white/26',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
-        )}
-      >
-        View payouts
-        <ArrowUpRight aria-hidden="true" className="size-3.5" />
-      </Link>
+        {/* ---------- middle: the chip, the amount and the account ---------- */}
+        <div className="min-w-0">
+          <div className="flex items-center gap-[3cqw]">
+            <span
+              aria-hidden="true"
+              className="relative h-[8cqw] w-[11cqw] shrink-0 overflow-hidden rounded-[1.6cqw] bg-[linear-gradient(135deg,oklch(0.86_0.11_88),oklch(0.70_0.13_78)_55%,oklch(0.80_0.12_86))] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.35)]"
+            >
+              <span className="absolute inset-x-0 top-1/3 h-px bg-black/20" />
+              <span className="absolute inset-x-0 top-2/3 h-px bg-black/20" />
+              <span className="absolute inset-y-0 left-1/2 w-px bg-black/20" />
+            </span>
+            <CountUp
+              value={balance.nextPayoutAmount}
+              format="currency"
+              currency={currency}
+              duration={1.3}
+              className="block min-w-0 truncate font-display text-[clamp(1.375rem,10.5cqw,2.5rem)] leading-none font-semibold tracking-[-0.035em] text-white tabular-nums"
+            />
+          </div>
+          <p className="mt-[2.5cqw] truncate font-mono text-[clamp(0.6875rem,3.6cqw,0.875rem)] tracking-[0.12em] text-white/75">{balance.destination}</p>
+        </div>
+
+        {/* ---------- bottom: the money around it ---------- */}
+        <dl className="grid grid-cols-3 gap-[3cqw] border-t border-white/18 pt-[3cqw]">
+          {figures.map((figure) => (
+            <div key={figure.label} className="min-w-0">
+              <dt className="truncate text-[clamp(0.625rem,2.9cqw,0.75rem)] font-medium text-white/65">{figure.label}</dt>
+              <dd className="mt-[1cqw] truncate font-display text-[clamp(0.8125rem,4.6cqw,1.125rem)] leading-none font-semibold text-white tabular-nums">{figure.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   )
 }

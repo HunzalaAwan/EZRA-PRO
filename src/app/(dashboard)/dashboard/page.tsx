@@ -91,10 +91,10 @@ export default async function DashboardOverviewPage() {
       {/* ---- row 2: the comparison, and the money on its way -------------- */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <Reveal className="min-w-0 xl:col-span-8" delay={0.1} distance={16}>
-          <RevenueBars points={series} currency={tenant.currency} className="h-full" />
+          <RevenueBars points={series} currency={tenant.currency} />
         </Reveal>
         <Reveal className="min-w-0 xl:col-span-4" delay={0.16} distance={16}>
-          <PayoutCard balance={balance} currency={tenant.currency} className="h-full" />
+          <PayoutCard balance={balance} currency={tenant.currency} />
         </Reveal>
       </div>
 
