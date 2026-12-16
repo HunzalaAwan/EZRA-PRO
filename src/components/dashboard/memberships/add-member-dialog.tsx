@@ -8,6 +8,7 @@ import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, Dia
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AnswerField } from '@/components/storefront/checkout-guest-details'
 import { findGuests, type GuestPick } from '@/lib/actions/guests'
 import {
   addDaysKey,
@@ -67,6 +68,7 @@ export function AddMemberDialog({
   const [useTrial, setUseTrial] = React.useState(true)
   const [waiver, setWaiver] = React.useState(false)
   const [tried, setTried] = React.useState(false)
+  const [answers, setAnswers] = React.useState<Record<string, string>>({})
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }))
   const young = Boolean(plan && plan.requirements.maxAge > 0 && plan.requirements.maxAge < 18)
   const trial = Boolean(plan && price && plan.trialDays > 0 && price.every !== 'once' && useTrial)
@@ -135,6 +137,7 @@ export function AddMemberDialog({
       card: { brand: 'Card', last4: form.last4 },
       status: 'active',
       visits: [],
+      answers: Object.fromEntries(plan.questions.map((question) => [question.id, (answers[question.id] ?? '').trim()]).filter(([, value]) => value)),
       waiverSignedOn: plan.requirements.waiver ? todayKey : undefined,
       source: 'desk',
     })
@@ -260,6 +263,15 @@ export function AddMemberDialog({
               {(control) => <Input {...control} inputMode="numeric" maxLength={4} value={form.last4} onChange={(e) => set({ last4: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="4242" />}
             </Field>
           </div>
+
+          {plan && plan.questions.length > 0 ? (
+            <fieldset className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-semibold">Their answers to the join form</legend>
+              {plan.questions.map((question) => (
+                <AnswerField key={question.id} question={{ ...question, required: false }} value={answers[question.id] ?? ''} onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))} />
+              ))}
+            </fieldset>
+          ) : null}
 
           {plan && price && plan.trialDays > 0 && price.every !== 'once' ? <SwitchRow checked={useTrial} onChange={setUseTrial} label={`Start with the ${plan.trialDays}-day free trial`} description="They can come in straight away and pay when the trial ends." /> : null}
           {plan?.requirements.waiver ? (

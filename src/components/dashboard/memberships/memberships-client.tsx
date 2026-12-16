@@ -17,11 +17,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { KIND_ICON, PLAN_ACCENT } from '@/components/storefront/membership-plan-card'
-import { readMembershipsRaw, useMemberships } from '@/hooks/use-memberships'
+import { useMemberships } from '@/hooks/use-memberships'
 import type { GuestPick } from '@/lib/actions/guests'
-import { isDataImage } from '@/lib/image-file'
 import {
-  BLANK_PLAN,
   DAY_LONG,
   KIND_META,
   PLAN_TEMPLATES,
@@ -34,7 +32,6 @@ import {
   monthlyOf,
   newId,
   nextChargeOf,
-  normalizePlan,
   onTrial,
   priceLabel,
   priceOf,
@@ -51,7 +48,6 @@ import type { CurrencyCode } from '@/types'
 
 import { AddMemberDialog } from './add-member-dialog'
 import { MemberSheet } from './member-sheet'
-import { PlanEditor } from './plan-editor'
 import { STATUS_VARIANT, csvDownload, plural } from './shared'
 
 /* ==========================================================================
@@ -72,6 +68,7 @@ export function MembershipsClient({
   todayKey,
   addFor = null,
   openMemberId = null,
+  initialTab,
 }: {
   tenantSlug: string
   currency: CurrencyCode
@@ -80,22 +77,23 @@ export function MembershipsClient({
   addFor?: GuestPick | null
   /** From a guest's profile: open this member. */
   openMemberId?: string | null
+  /** `?tab=plans` after saving a plan. */
+  initialTab?: Tab
 }) {
   const router = useRouter()
   const store = useMemberships(tenantSlug, todayKey)
   const { plans, members } = store
-  const [tab, setTab] = React.useState<Tab>(openMemberId ? 'members' : 'today')
+  const [tab, setTab] = React.useState<Tab>(openMemberId ? 'members' : (initialTab ?? 'today'))
   const [filter, setFilter] = React.useState<Filter>('all')
   const [planFilter, setPlanFilter] = React.useState('all')
   const [query, setQuery] = React.useState('')
   const [openId, setOpenId] = React.useState<string | null>(openMemberId)
-  const [editing, setEditing] = React.useState<MembershipPlan | null>(null)
   const [picking, setPicking] = React.useState(false)
   const [adding, setAdding] = React.useState<{ guest: GuestPick | null } | null>(addFor ? { guest: addFor } : null)
 
   // The profile's link has done its job once the page opens; a refresh shouldn't open it again.
   React.useEffect(() => {
-    if (addFor || openMemberId) router.replace('/dashboard/memberships', { scroll: false })
+    if (addFor || openMemberId || initialTab) router.replace('/dashboard/memberships', { scroll: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, [])
 
@@ -178,15 +176,6 @@ export function MembershipsClient({
     }
     csvDownload(rows, 'members.csv')
     toast.success(`${plural(shown.length, 'member')} exported`)
-  }
-
-  const savePlan = (plan: MembershipPlan) => {
-    store.savePlan(plan)
-    // An uploaded photo is large; say so if the browser had no room for it.
-    if (isDataImage(plan.image) && !readMembershipsRaw(tenantSlug).includes(plan.image!.slice(-64))) {
-      toast.error('Saved, but the photo didn’t fit', { description: 'This browser’s storage is full. Try a smaller photo or a photo link.' })
-    } else toast.success(`${plan.name} saved`)
-    setEditing(null)
   }
 
   return (
@@ -317,7 +306,7 @@ export function MembershipsClient({
           members={members}
           currency={currency}
           todayKey={todayKey}
-          onEdit={setEditing}
+          onEdit={(plan) => router.push(`/dashboard/memberships/plans/${encodeURIComponent(plan.id)}`)}
           onNew={() => setPicking(true)}
           onToggle={(plan) => {
             store.savePlan({ ...plan, active: !plan.active })
@@ -351,24 +340,9 @@ export function MembershipsClient({
         onClose={() => setPicking(false)}
         onPick={(start) => {
           setPicking(false)
-          setEditing(normalizePlan({ ...BLANK_PLAN, ...start, id: '' }))
+          router.push(`/dashboard/memberships/plans/new?start=${start}`)
         }}
       />
-      {editing ? (
-        <PlanEditor
-          key={editing.id || 'new'}
-          plan={editing}
-          currency={currency}
-          memberCount={editing.id ? membersOn(editing, members, todayKey).length : 0}
-          onClose={() => setEditing(null)}
-          onSave={savePlan}
-          onDelete={(id) => {
-            store.deletePlan(id)
-            toast('Plan deleted')
-            setEditing(null)
-          }}
-        />
-      ) : null}
       {adding ? (
         <AddMemberDialog
           plans={plans}
@@ -710,7 +684,7 @@ function PlansGrid({
    Starting points
    -------------------------------------------------------------------------- */
 
-function TemplatePicker({ open, todayKey, onClose, onPick }: { open: boolean; todayKey: string; onClose: () => void; onPick: (plan: Partial<MembershipPlan>) => void }) {
+function TemplatePicker({ open, todayKey, onClose, onPick }: { open: boolean; todayKey: string; onClose: () => void; onPick: (start: string) => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent size="lg">
@@ -723,7 +697,7 @@ function TemplatePicker({ open, todayKey, onClose, onPick }: { open: boolean; to
             const start = template.make(todayKey)
             const Icon = KIND_ICON[start.kind ?? 'access']
             return (
-              <button key={template.id} type="button" onClick={() => onPick(template.make(todayKey))} className="flex gap-3 rounded-2xl border border-line p-4 text-left transition-colors hover:border-line-strong hover:bg-surface-sunken">
+              <button key={template.id} type="button" onClick={() => onPick(template.id)} className="flex gap-3 rounded-2xl border border-line p-4 text-left transition-colors hover:border-line-strong hover:bg-surface-sunken">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                   <Icon className="size-4.5" aria-hidden="true" />
                 </span>
@@ -737,7 +711,7 @@ function TemplatePicker({ open, todayKey, onClose, onPick }: { open: boolean; to
           {(['access', 'classes', 'course'] as PlanKind[]).map((kind) => {
             const Icon = KIND_ICON[kind]
             return (
-              <button key={kind} type="button" onClick={() => onPick({ kind, prices: [{ id: newId('price'), label: kind === 'course' ? 'Pay for the course' : 'Monthly', amount: 0, every: kind === 'course' ? 'once' : 'month' }], schedule: { mode: kind === 'access' ? 'anytime' : 'timetable', slots: [], startsOn: '', endsOn: '', note: '' } })} className="flex gap-3 rounded-2xl border border-dashed border-line p-4 text-left transition-colors hover:border-line-strong hover:bg-surface-sunken">
+              <button key={kind} type="button" onClick={() => onPick(kind)} className="flex gap-3 rounded-2xl border border-dashed border-line p-4 text-left transition-colors hover:border-line-strong hover:bg-surface-sunken">
                 <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-sunken text-muted">
                   <Icon className="size-4.5" aria-hidden="true" />
                 </span>

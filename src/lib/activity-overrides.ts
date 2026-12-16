@@ -98,6 +98,8 @@ export interface ActivityOverride {
   changes?: Activity['changes']
   cancellationPolicy?: Activity['cancellationPolicy']
   guestNote?: string
+  /** Notes and detailed policies. Empty clears them; undefined keeps the seeded ones. */
+  notes?: string
   privateOption?: Activity['privateOption']
   /** null clears the route. */
   route?: RouteInfo | null
@@ -253,6 +255,7 @@ export function applyActivityOverride<T extends Activity>(activity: T, override?
     cancellationPolicy: override.cancellationPolicy ?? activity.cancellationPolicy,
     privateOption: privateOptionOf(activity, override),
     guestNote: override.guestNote === undefined ? activity.guestNote : override.guestNote || undefined,
+    notes: override.notes === undefined ? activity.notes : override.notes || undefined,
     guestQuestions: override.guestQuestions ?? activity.guestQuestions,
     waiverId: override.waiverId === undefined ? activity.waiverId : (override.waiverId ?? undefined),
     pickup: override.pickup === undefined ? activity.pickup : (override.pickup ?? undefined),
@@ -501,7 +504,8 @@ export function applyPricingOverride<T extends Activity>(activity: T, override?:
     ...fields,
   }
   const spotted = withExtraSpots(merged)
-  return { ...spotted, basePrice: fromPrice(spotted) || activity.basePrice }
+  // Notes are read on the storefront too, so guests see what the team wrote.
+  return { ...spotted, basePrice: fromPrice(spotted) || activity.basePrice, notes: override.notes === undefined ? activity.notes : override.notes || undefined }
 }
 
 const positiveWhole = (value: number | undefined) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : undefined)

@@ -1,4 +1,4 @@
-import type { CurrencyCode } from '@/types'
+import type { CurrencyCode, GuestQuestion } from '@/types'
 import { formatCurrency } from '@/lib/utils'
 
 /* ==========================================================================
@@ -16,12 +16,11 @@ import { formatCurrency } from '@/lib/utils'
    Each plan carries what a customer needs to decide: highlights, when it
    runs (opening hours or a weekly timetable, and term dates), who can join
    (ages, what they need, a waiver), one or more prices (monthly, yearly,
-   pay in full), and its policies: minimum term, notice to cancel, refunds,
-   pausing and transfers.
+   pay in full), the questions the join form asks, its policies (cancel any
+   time, pausing, transfers) and notes for anything else.
 
    Members are charged automatically on the same day each period, to the
-   card they joined with. The desk checks them in; each visit counts against
-   the plan's sessions and daily limit.
+   card they joined with. The desk checks them in.
 
    Plans are stored whole, but read through `normalizePlan`, so anything
    saved before a field existed still loads.
@@ -129,6 +128,10 @@ export interface MembershipPlan {
   schedule: PlanSchedule
   requirements: PlanRequirements
   policy: PlanPolicy
+  /** Asked on the join form; answers are kept on the member. */
+  questions: GuestQuestion[]
+  /** Notes and detailed policies, shown on the plan's page. */
+  notes: string
   /** Most members at once. 0: no limit. */
   memberLimit: number
   /** Days before each charge they get a reminder email. 0: none. */
@@ -196,6 +199,8 @@ export interface Member {
   extra?: { on: string; sessions: number }[]
   refunds?: MemberRefund[]
   waiverSignedOn?: string
+  /** Answers to the plan's questions, by question id. */
+  answers?: Record<string, string>
   /** For the team only. */
   notes?: string
   source: 'storefront' | 'desk'
@@ -306,6 +311,8 @@ export const BLANK_PLAN: MembershipPlan = {
   schedule: BLANK_SCHEDULE,
   requirements: BLANK_REQUIREMENTS,
   policy: BLANK_POLICY,
+  questions: [],
+  notes: '',
   memberLimit: 0,
   reminderDays: 3,
   visibility: 'public',
@@ -364,8 +371,11 @@ export function normalizePlan(input: Record<string, unknown>): MembershipPlan {
       pauseMaxWeeks: 52,
       pauseFee: 0,
       transfer: Boolean(policy.transfer),
-      text: text(policy.text),
+      text: '',
     },
+    questions: Array.isArray(raw.questions) ? raw.questions.filter((question): question is GuestQuestion => Boolean(question) && typeof question === 'object' && typeof (question as GuestQuestion).id === 'string' && typeof (question as GuestQuestion).label === 'string') : [],
+    // Notes took over the policy's "Anything else".
+    notes: text(raw.notes).trim() ? text(raw.notes) : text(policy.text),
     memberLimit: Math.max(0, num(raw.memberLimit)),
     reminderDays: Math.max(0, num(raw.reminderDays, 3)),
     visibility: raw.visibility === 'link' ? 'link' : 'public',
@@ -542,7 +552,6 @@ export function policyLines(plan: MembershipPlan, currency: CurrencyCode, every:
     { title: 'Refunds', lines: refunds },
   ]
   if (pausing.length > 0) out.push({ title: plan.kind === 'course' || every === 'once' ? 'Transfers' : 'Pausing', lines: pausing })
-  if (policy.text.trim()) out.push({ title: 'Also', lines: [policy.text.trim()] })
   return out
 }
 
@@ -975,6 +984,12 @@ function demoPlans(todayKey: string): MembershipPlan[] {
       },
       requirements: { minAge: 16, maxAge: 0, items: ['Able to swim 50 m in the sea', 'Some surfing before, or our beginner lesson'], waiver: true, waiverText: 'I can swim, I am fit to surf, and I will follow the coaches’ safety instructions.' },
       policy: { ...BLANK_POLICY, pause: true, pauseMaxWeeks: 52, pauseFee: 0, transfer: false, text: '' },
+      questions: [
+        { id: 'q_surf_level', label: 'How much have you surfed?', kind: 'choice', scope: 'booking', required: true, options: ['Never', 'A few times', 'Most weekends', 'For years'] },
+        { id: 'q_surf_wetsuit', label: 'Wetsuit size', kind: 'size', scope: 'booking', required: true, options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
+        { id: 'q_surf_emergency', label: 'Emergency contact: name and phone', kind: 'text', scope: 'booking', required: true, short: true },
+      ],
+      notes: 'Sessions meet at the surf shop 15 minutes before the start. Bring a towel and water; lockers are free for members.\n\nIf you miss a session, you can join another one the same week when there’s room.',
       reminderDays: 3,
     }),
     normalizePlan({
@@ -1025,7 +1040,13 @@ function demoPlans(todayKey: string): MembershipPlan[] {
         note: 'No sessions on public holidays; they’re made up at the end of term.',
       },
       requirements: { minAge: 8, maxAge: 14, items: ['A parent or guardian signs up', 'Able to swim 25 m'], waiver: true, waiverText: 'As parent or guardian I agree to my child taking part and confirm they can swim 25 m.' },
-      policy: { ...BLANK_POLICY, pause: false, pauseMaxWeeks: 52, pauseFee: 0, transfer: true, text: 'Missed sessions can be made up in another group the same week.' },
+      policy: { ...BLANK_POLICY, pause: false, pauseMaxWeeks: 52, pauseFee: 0, transfer: true, text: '' },
+      questions: [
+        { id: 'q_academy_level', label: 'Your child’s surfing so far', kind: 'choice', scope: 'booking', required: true, options: ['First time', 'Had a few lessons', 'Surfs on their own'] },
+        { id: 'q_academy_medical', label: 'Medical conditions or allergies we should know about', kind: 'text', scope: 'booking', required: false },
+        { id: 'q_academy_pickup', label: 'Who collects them after sessions?', kind: 'text', scope: 'booking', required: true, short: true },
+      ],
+      notes: 'Missed sessions can be made up in another group the same week.\n\nParents are welcome to watch from the beach. Children must be collected by the adult named on the form.',
       memberLimit: 18,
       reminderDays: 5,
     }),

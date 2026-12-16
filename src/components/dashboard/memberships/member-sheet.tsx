@@ -40,7 +40,8 @@ import {
   type Member,
   type MembershipPlan,
 } from '@/lib/memberships'
-import { formatCurrency, initials } from '@/lib/utils'
+import { formatAnswer } from '@/lib/guest-requirements'
+import { cn, formatCurrency, initials } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
 import { STATUS_VARIANT, int, plural, toMajor, toMinor } from './shared'
@@ -360,6 +361,22 @@ function Body({
             </>
           ) : null}
         </dl>
+        {plan && plan.questions.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Their answers</h3>
+            <dl className="flex flex-col gap-2.5 rounded-2xl border border-line p-4 text-sm">
+              {plan.questions.map((question) => {
+                const answer = formatAnswer(question, member.answers?.[question.id])
+                return (
+                  <div key={question.id}>
+                    <dt className="text-muted">{question.label}</dt>
+                    <dd className={cn('whitespace-pre-line', !answer && 'text-subtle')}>{answer || 'Not answered'}</dd>
+                  </div>
+                )
+              })}
+            </dl>
+          </div>
+        ) : null}
         {profileId ? (
           <Button size="sm" variant="ghost" leftIcon={<UserRound />} className="-mt-2 w-fit" asChild>
             <Link href={`/dashboard/customers/${profileId}`}>Open guest profile</Link>

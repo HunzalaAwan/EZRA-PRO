@@ -2,13 +2,14 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { ArrowLeft, CalendarDays, Check, CheckCircle2, ClipboardCheck, Clock, CreditCard, FileSignature, Lock, ShieldCheck, Sparkles, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, CheckCircle2, ClipboardCheck, Clock, CreditCard, FileSignature, Lock, ShieldCheck, Sparkles, StickyNote, Users } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { KIND_ICON, MembershipPlanCard, PLAN_ACCENT } from '@/components/storefront/membership-plan-card'
+import { AnswerField } from '@/components/storefront/checkout-guest-details'
 import { useMemberships } from '@/hooks/use-memberships'
 import {
   DAY_LONG,
@@ -42,6 +43,7 @@ import {
   type PlanKind,
   type PlanPrice,
 } from '@/lib/memberships'
+import { answerProblem } from '@/lib/guest-requirements'
 import { cn, formatCurrency } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
@@ -315,6 +317,13 @@ function PlanPage({
             </dl>
           </Section>
 
+          {/* ---------- notes ---------- */}
+          {plan.notes.trim() ? (
+            <Section icon={StickyNote} title="Good to know">
+              <p className="text-sm leading-relaxed whitespace-pre-line text-muted">{plan.notes.trim()}</p>
+            </Section>
+          ) : null}
+
           {/* ---------- join ---------- */}
           <div ref={formRef} className="scroll-mt-24">
             {showForm && !problem ? (
@@ -470,6 +479,7 @@ function JoinForm({
   const [meets, setMeets] = React.useState(false)
   const [signed, setSigned] = React.useState(false)
   const [agreed, setAgreed] = React.useState(false)
+  const [answers, setAnswers] = React.useState<Record<string, string>>({})
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const [paying, setPaying] = React.useState(false)
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }))
@@ -490,6 +500,10 @@ function JoinForm({
     if (digits.length < 13) found.card = 'Card number'
     if (!/^\d{2}\s?\/\s?\d{2}$/.test(form.expiry.trim())) found.expiry = 'MM / YY'
     if (!/^\d{3,4}$/.test(form.cvc)) found.cvc = '3 or 4 digits'
+    for (const question of plan.questions) {
+      const problem = answerProblem(question, answers[question.id])
+      if (problem) found[`q_${question.id}`] = problem
+    }
     if (requirements.length > 0 && !meets) found.meets = 'Confirm the requirements'
     if (plan.requirements.waiver && !signed) found.signed = 'Sign the waiver to join'
     if (!agreed) found.agreed = 'Agree to the payments and policies'
@@ -515,6 +529,7 @@ function JoinForm({
         status: 'active',
         visits: [],
         waiverSignedOn: plan.requirements.waiver ? todayKey : undefined,
+        answers: Object.fromEntries(plan.questions.map((question) => [question.id, (answers[question.id] ?? '').trim()]).filter(([, value]) => value)),
         source: 'storefront',
       })
       setPaying(false)
@@ -560,6 +575,21 @@ function JoinForm({
           {(control) => <Input {...control} type="tel" autoComplete="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} />}
         </Field>
       </fieldset>
+
+      {plan.questions.length > 0 ? (
+        <fieldset className="mt-6 grid gap-4 sm:grid-cols-2">
+          <legend className="mb-3 text-sm font-semibold">A few questions</legend>
+          {plan.questions.map((question) => (
+            <AnswerField
+              key={question.id}
+              question={question}
+              value={answers[question.id] ?? ''}
+              onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))}
+              error={errors[`q_${question.id}`]}
+            />
+          ))}
+        </fieldset>
+      ) : null}
 
       <fieldset className="mt-6 flex flex-col gap-4">
         <legend className="mb-3 flex items-center gap-2 text-sm font-semibold">

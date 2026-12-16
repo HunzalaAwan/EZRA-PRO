@@ -1,6 +1,7 @@
 'use client'
 
 import { useHelpVideoTab } from '@/components/dashboard/help-video'
+import { StepProgress, type WizardStep } from '@/components/dashboard/wizard-steps'
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'motion/react'
@@ -208,6 +209,8 @@ export interface ActivityDraft {
   included: string[]
   excluded: string[]
   requirements: string[]
+  /** Notes and detailed policies, shown on the activity's page. Absent on drafts from before notes. */
+  notes?: string
   /** Required text only when arrivalMode is meet or venue. */
   meetingPoint: string
   arrivalMode: ArrivalMode
@@ -330,6 +333,7 @@ export function createDefaultDraft(category: VerticalKey, nowIso: string): Activ
     included: [''],
     excluded: [],
     requirements: [],
+    notes: '',
     meetingPoint: '',
     arrivalMode: defaultArrival(category),
     media: [],
@@ -920,6 +924,7 @@ export function draftFromActivity(source: Activity, nowIso: string): ActivityDra
     included: activity.included.length > 0 ? [...activity.included] : [''],
     excluded: [...activity.excluded],
     requirements: [...activity.requirements],
+    notes: activity.notes ?? '',
     meetingPoint: activity.meetingPoint,
     // A transfer collects guests where they are: its meeting note is the hub's.
     arrivalMode: activity.pickup?.required || activity.kind === 'transfer' ? 'pickup' : restaurant || activity.category === 'wellness' ? 'venue' : 'meet',
@@ -1125,12 +1130,6 @@ const DINING_STEPS = [
 
 const DINING_STEP_INDEX = Object.fromEntries(DINING_STEPS.map((entry, index) => [entry.id, index])) as Record<(typeof DINING_STEPS)[number]['id'], number>
 
-interface WizardStep {
-  id: string
-  label: string
-  hint: string
-  icon: typeof Compass
-}
 const stepsFor = (dining: boolean): readonly WizardStep[] => (dining ? DINING_STEPS : TOUR_STEPS)
 
 const nonEmptyList = (min: number, message: string) =>
@@ -1589,116 +1588,6 @@ function ListEditor({
         </p>
       ) : null}
     </fieldset>
-  )
-}
-
-/* ==========================================================================
-   STEP PROGRESS
-   ========================================================================== */
-
-function StepProgress({
-  steps,
-  current,
-  furthest,
-  onJump,
-}: {
-  steps: readonly WizardStep[]
-  current: number
-  furthest: number
-  onJump: (index: number) => void
-}) {
-  const STEPS = steps
-  const progress = (current / (STEPS.length - 1)) * 100
-
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
-      {/* mobile */}
-      <div className="sm:hidden">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-semibold">
-            {current + 1}. {STEPS[current].label}
-          </p>
-          <span className="text-xs text-subtle tabular">
-            Step {current + 1} of {STEPS.length}
-          </span>
-        </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
-          <motion.div
-            className="h-full rounded-full bg-primary"
-            initial={false}
-            animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          />
-        </div>
-        <p className="mt-1.5 text-xs text-muted">{STEPS[current].hint}</p>
-      </div>
-
-      {/* desktop */}
-      <ol className="hidden list-none items-start gap-1 p-0 sm:flex">
-        {STEPS.map((step, index) => {
-          const state = index < current ? 'done' : index === current ? 'active' : 'todo'
-          const reachable = index <= furthest
-          const Icon = step.icon
-
-          return (
-            <li key={step.id} className="flex min-w-0 flex-1 items-start gap-1">
-              <button
-                type="button"
-                disabled={!reachable}
-                onClick={() => onJump(index)}
-                className={cn(
-                  'group/step flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-lg px-2 py-1.5 text-left',
-                  'transition-colors duration-200',
-                  reachable ? 'cursor-pointer hover:bg-surface-sunken' : 'cursor-not-allowed',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                )}
-                aria-current={state === 'active' ? 'step' : undefined}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <span
-                    className={cn(
-                      'grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold',
-                      'transition-all duration-300 ease-[var(--ease-out-expo)]',
-                      state === 'done' && 'border-primary bg-primary text-on-primary',
-                      state === 'active' &&
-                        'border-primary bg-primary-soft text-primary ring-4 ring-primary/15',
-                      state === 'todo' && 'border-line bg-surface text-faint',
-                    )}
-                  >
-                    {state === 'done' ? (
-                      <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
-                    ) : (
-                      <Icon className="size-3.5" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'hidden h-px flex-1 origin-left rounded-full transition-colors duration-500 lg:block',
-                      index === STEPS.length - 1 && 'lg:hidden',
-                      index < current ? 'bg-primary' : 'bg-line',
-                    )}
-                  />
-                </span>
-                <span className="min-w-0">
-                  <span
-                    className={cn(
-                      'block truncate text-xs font-semibold',
-                      state === 'todo' ? 'text-faint' : 'text-foreground',
-                    )}
-                  >
-                    {step.label}
-                  </span>
-                  <span className="hidden truncate text-xs text-faint xl:block">
-                    {step.hint}
-                  </span>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </div>
   )
 }
 
@@ -2180,6 +2069,7 @@ export function ActivityWizard({
           included: draft.included,
           excluded: draft.excluded,
           requirements: text.requirements,
+          notes: (draft.notes ?? '').trim(),
           meetingPoint: draft.meetingPoint,
           difficulty: draft.difficulty,
           durationMinutes: draft.durationMinutes,
@@ -3390,6 +3280,20 @@ function DescriptionStep({
         onChange={(requirements) => patch(dining ? { requirements } : { requirements, bring: [], accessibility: [] })}
         placeholder={dining ? copy.requirementsPlaceholder : 'Ages 8 and up'}
       />
+
+      <Field
+        label="Notes"
+        optional
+        hint={`${(draft.notes ?? '').length}/2000`}
+        description="Anything else guests should know: detailed policies, house rules, weather calls, what happens if they’re late. Shown on the activity’s page."
+      >
+        <Textarea
+          rows={5}
+          value={draft.notes ?? ''}
+          placeholder={dining ? 'Children are welcome until 8 pm. Smart casual dress, please.' : 'If the weather isn’t safe we’ll move you to another day or refund you in full.\n\nPlease arrive 15 minutes early; late arrivals may miss the briefing.'}
+          onChange={(event) => patch({ notes: event.target.value.slice(0, 2000) })}
+        />
+      </Field>
 
       </>
       )}

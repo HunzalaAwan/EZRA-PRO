@@ -1213,6 +1213,8 @@ export interface Activity {
   bring?: string[]
   /** A note added to this activity's confirmation and reminder: parking, what to wear, where to check in. */
   guestNote?: string
+  /** Notes and detailed policies anyone on the team adds; shown on the activity's page. */
+  notes?: string
   difficulty: DifficultyLevel
   /** Minutes. */
   durationMinutes: number

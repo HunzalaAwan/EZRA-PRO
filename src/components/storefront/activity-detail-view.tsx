@@ -101,6 +101,7 @@ const SECTIONS = [
   { id: 'requirements', label: 'Requirements' },
   { id: 'meeting', label: 'Meeting point' },
   { id: 'policy', label: 'Cancellation' },
+  { id: 'notes', label: 'Good to know' },
   { id: 'reviews', label: 'Reviews' },
 ] as const
 
@@ -225,7 +226,7 @@ export function ActivityDetailView({
   }, [activity, tenant.currency])
   const sections = React.useMemo(
     () =>
-      SECTIONS.filter((section) => section.id !== 'requirements' || hasRequirements).flatMap((section): { id: string; label: string }[] =>
+      SECTIONS.filter((section) => (section.id !== 'requirements' || hasRequirements) && (section.id !== 'notes' || Boolean(activity.notes?.trim()))).flatMap((section): { id: string; label: string }[] =>
         // Transfers: their price table right after About. Rentals: their terms after What's included.
         transfer && section.id === 'about'
           ? [section, { id: 'prices', label: 'Prices' }]
@@ -233,7 +234,7 @@ export function ActivityDetailView({
             ? [section, { id: 'rental-terms', label: 'Rental terms' }]
             : [section],
       ),
-    [hasRequirements, transfer, rentalTerms.length],
+    [hasRequirements, transfer, rentalTerms.length, activity.notes],
   )
 
   // The strip as the widget shows it: the saved schedule, this browser's bookings, every time slot priced by the engine.
@@ -716,6 +717,13 @@ export function ActivityDetailView({
                 </p>
               </div>
             </Section>
+
+            {/* ---------- notes ---------- */}
+            {activity.notes?.trim() ? (
+              <Section id="notes" title="Good to know">
+                <p className="rounded-2xl border border-line bg-surface p-5 text-sm leading-relaxed whitespace-pre-line text-muted">{activity.notes.trim()}</p>
+              </Section>
+            ) : null}
 
             {/* ---------- reviews ---------- */}
             <Section id="reviews" title="Guest reviews">
