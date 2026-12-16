@@ -79,7 +79,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
           <main
             id="dashboard-content"
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8"
+            className="mx-auto w-full max-w-[1600px] min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8"
           >
             <PageTransition>{children}</PageTransition>
           </main>

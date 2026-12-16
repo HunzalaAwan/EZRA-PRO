@@ -2332,7 +2332,7 @@ export function ActivityWizard({
         </div>
       ) : null}
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid min-w-0 gap-5 content-xl:grid-cols-[minmax(0,1fr)_21rem]">
         {/* ---------- form column ---------- */}
         <div className="min-w-0">
           <Card className="min-w-0 overflow-hidden">
@@ -2592,7 +2592,7 @@ export function ActivityWizard({
         </div>
 
         {/* ---------- live preview ---------- */}
-        <aside className="hidden min-w-0 lg:block">
+        <aside className="hidden min-w-0 content-xl:block">
           <div className="sticky top-6 flex flex-col gap-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-subtle uppercase">
               <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
@@ -3636,7 +3636,7 @@ function ReviewStep({
           </dl>
         </div>
 
-        <div className="lg:hidden">
+        <div className="content-xl:hidden">
           <StorefrontPreview
             draft={draft}
             currency={currency}

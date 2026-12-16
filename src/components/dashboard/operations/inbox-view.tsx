@@ -79,7 +79,7 @@ export function InboxView({ tenantSlug, seeded, nowIso, staffName }: { tenantSlu
     status === 'open' ? <Badge variant="info" size="sm">Needs a reply</Badge> : status === 'waiting' ? <Badge variant="neutral" size="sm">Waiting on guest</Badge> : <Badge variant="outline" size="sm">Closed</Badge>
 
   return (
-    <div className="grid min-h-[36rem] gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid min-h-[36rem] gap-4 content-md:grid-cols-[22rem_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
         <SearchInput value={query} onValueChange={setQuery} label="Search conversations" placeholder="Guest, code or activity…" shortcut={false} />
         <Segmented

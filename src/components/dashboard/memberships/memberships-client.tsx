@@ -401,7 +401,7 @@ function TodayDesk({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-5 content-lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-5">
         <Card>
           <CardContent className="flex flex-col gap-3 p-5">

@@ -224,7 +224,7 @@ export function ClosedDaysCard({ tenant, todayKey, bookedByDay, openAdd = false 
       </CardHeader>
 
       <CardContent className="flex flex-col gap-5 pt-0">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="grid gap-5 content-md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <MonthCalendar
           year={month.year}
           month={month.month}

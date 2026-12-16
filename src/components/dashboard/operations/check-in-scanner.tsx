@@ -114,7 +114,7 @@ export function CheckInScanner({ tickets, currency, todayKey }: { tickets: Ticke
   const isToday = current ? current.startsAt.slice(0, 10) === todayKey : true
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-5 content-lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex flex-col gap-4">
         <form
           className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5"

@@ -33,7 +33,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
         }
       />
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:gap-8">
+      <div className="grid min-w-0 gap-6 content-md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:gap-8">
         <SettingsNav />
         <div className="flex min-w-0 flex-col gap-6">{children}</div>
       </div>

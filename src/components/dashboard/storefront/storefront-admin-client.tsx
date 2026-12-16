@@ -234,7 +234,7 @@ export function StorefrontAdminClient({
         </CardContent>
       </Card>
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+      <div className="grid min-w-0 gap-6 content-xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="flex min-w-0 flex-col gap-6">
           {/* ---------------- Brand and hero ---------------- */}
           <Card id="brand" className="scroll-mt-20">

@@ -518,7 +518,7 @@ export function CustomerDetail({
           </div>
 
           {/* ---- preferences ---- */}
-          <div className="mt-5 grid gap-4 border-t border-line-subtle pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+          <div className="mt-5 grid gap-4 border-t border-line-subtle pt-4 content-lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
             <div className="min-w-0">
               <Label className="mb-1.5 block" size="sm">
                 Tags
@@ -562,7 +562,7 @@ export function CustomerDetail({
       </Card>
 
       {/* ================= FACTS ================= */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 content-lg:grid-cols-6">
         <FactTile
           icon={Ticket}
           label="Bookings"
@@ -611,7 +611,7 @@ export function CustomerDetail({
       </div>
 
       {/* ================= BODY ================= */}
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 content-md:grid-cols-3">
         {/* ---- booking history ---- */}
         <RefundDialog
           open={refundTarget !== null}
@@ -623,7 +623,7 @@ export function CustomerDetail({
           onConfirm={handleRefund}
         />
 
-        <Card className="lg:col-span-2">
+        <Card className="content-md:col-span-2">
           <CardHeader>
             <div className="min-w-0">
               <CardTitle>Booking history</CardTitle>

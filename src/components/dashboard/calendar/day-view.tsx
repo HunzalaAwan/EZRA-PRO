@@ -128,7 +128,7 @@ export function DayView({
   )
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+    <div className="grid gap-4 content-lg:grid-cols-[minmax(0,1fr)_21rem]">
       {/* ------------------------------------------------------------ grid -- */}
       <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
         {events.length === 0 ? (

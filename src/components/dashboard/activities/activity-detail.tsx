@@ -701,7 +701,7 @@ function PerformanceTab({ detail }: { detail: ActivityDetailData }) {
         }
       />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 content-lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <OccupancyHeatmap
           cells={detail.heatmap}
           currency={detail.activity.currency}
@@ -749,7 +749,7 @@ function ReviewsTab({ detail, now }: { detail: ActivityDetailData; now: Date }) 
   const { activity } = detail
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div className="grid gap-5 content-md:grid-cols-[18rem_minmax(0,1fr)]">
       <Card variant="gradient" className="h-fit">
         <CardContent className="pt-5">
           <p className="font-display text-4xl leading-none font-semibold">
@@ -877,7 +877,7 @@ function DetailRail({ detail, tenantSlug }: { detail: ActivityDetailData; tenant
   }
 
   return (
-    <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+    <div className="flex flex-col gap-5 content-md:sticky content-md:top-6">
       <Card>
         <CardHeader>
           <CardTitle className="text-sm">Lifetime performance</CardTitle>
@@ -1161,7 +1161,7 @@ export function ActivityDetail({ detail, tenantSlug, nowIso }: ActivityDetailPro
       </header>
 
       {/* ---------- body ---------- */}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-w-0 gap-6 content-lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={setTab} variant="underline">
             <TabsList className="mb-5 w-full overflow-x-auto no-scrollbar">

@@ -125,7 +125,7 @@ export function SettingsNav({ className }: SettingsNavProps) {
   return (
     <nav aria-label="Settings sections" className={className}>
       {/* ---------- Mobile: scrolling chip row ---------- */}
-      <div className="no-scrollbar -mx-4 overflow-x-auto px-4 lg:hidden">
+      <div className="no-scrollbar -mx-4 overflow-x-auto px-4 content-md:hidden">
         <ul className="flex w-max items-center gap-1.5 rounded-xl border border-line-subtle bg-surface-sunken p-1">
           {SETTINGS_NAV.map((item) => {
             const active = isActive(pathname, item.href)
@@ -163,7 +163,7 @@ export function SettingsNav({ className }: SettingsNavProps) {
       </div>
 
       {/* ---------- Desktop: descriptive rail ---------- */}
-      <ul className="hidden lg:sticky lg:top-20 lg:flex lg:flex-col lg:gap-1">
+      <ul className="hidden content-md:sticky content-md:top-20 content-md:flex content-md:flex-col content-md:gap-1">
         {SETTINGS_NAV.map((item) => {
           const active = isActive(pathname, item.href)
           const Icon = item.icon

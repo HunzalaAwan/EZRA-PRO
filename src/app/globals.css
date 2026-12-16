@@ -2,6 +2,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Dashboard content widths. From lg up the sidebar (16.5rem) and the page
+   padding (4rem) take 20.5rem of the window, so lg: and xl: fire when the
+   content is narrower than they suggest. These fire on the room the page
+   actually has: content-md ≈ 56rem of content, content-lg ≈ 64rem,
+   content-xl ≈ 72rem. Use them for side-by-side page layouts. */
+@custom-variant content-md (@media (width >= 76.5rem));
+@custom-variant content-lg (@media (width >= 84.5rem));
+@custom-variant content-xl (@media (width >= 92.5rem));
+
 /* ============================================================================
    EZRA PRO - DESIGN SYSTEM
    Brand: ocean / island DNA, enterprise discipline.

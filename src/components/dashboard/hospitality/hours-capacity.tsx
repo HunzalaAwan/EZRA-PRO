@@ -74,7 +74,7 @@ export function HoursCapacity({ settings: initial, currency, todayKey, nowTime, 
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-6 content-lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex flex-col gap-6">
         {/* ---------- services ---------- */}
         <Card>

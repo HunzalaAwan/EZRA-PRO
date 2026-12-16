@@ -107,7 +107,7 @@ export function FormsClient({ tenant: tenantRecord, nowIso }: { tenant: Tenant; 
           />
         </CardHeader>
         {popup.enabled ? (
-          <CardContent className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+          <CardContent className="grid gap-6 content-lg:grid-cols-[1fr_22rem]">
             <div className="flex flex-col gap-4">
               <Field label="Headline">
                 {(control) => <Input {...control} value={popup.headline} onChange={(e) => setPopup({ headline: e.target.value })} />}

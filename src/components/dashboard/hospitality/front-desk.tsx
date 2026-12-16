@@ -254,7 +254,7 @@ export function FrontDesk({ stays: initialStays, rooms: initialRooms, roomTypes,
         <StatTile label="Needs a hand" hint="before 15:00" value={attention.length} line={attention.length ? attention[0].text : 'Nothing outstanding'} tone={attention.length ? 'bg-danger' : 'bg-line-strong'} />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid gap-6 content-lg:grid-cols-[minmax(0,1fr)_19rem]">
         <Card className="min-w-0">
           <div className="flex flex-col gap-3 border-b border-line-subtle px-3 py-3 sm:px-4 lg:flex-row lg:items-center lg:justify-between">
             <Segmented

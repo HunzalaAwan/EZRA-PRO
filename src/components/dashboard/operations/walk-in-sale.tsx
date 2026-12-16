@@ -584,7 +584,7 @@ function WalkInTill({
   const listed = activities.filter((entry) => !needle || entry.name.toLowerCase().includes(needle))
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[18rem_minmax(0,1fr)_22rem]">
+    <div className="grid gap-5 content-md:grid-cols-[16rem_minmax(0,1fr)] content-xl:grid-cols-[18rem_minmax(0,1fr)_22rem]">
       {/* activities */}
       <div className="flex flex-col gap-3">
         <SearchInput value={query} onValueChange={setQuery} label="Find an activity" placeholder="Find an activity" shortcut={false} />
@@ -612,7 +612,7 @@ function WalkInTill({
       </div>
 
       {activity?.kind === 'transfer' && transferSource ? (
-        <div className="xl:col-span-2">
+        <div className="content-xl:col-span-2">
           <TransferTill
             key={activity.slug}
             activity={transferSource}
@@ -869,7 +869,7 @@ function WalkInTill({
       ) : null}
 
       {/* total and payment */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 content-md:col-span-2 content-xl:col-span-1">
         <div className="rounded-2xl border border-line bg-surface p-5">
           <p className="text-sm font-semibold">Total</p>
           <ul className="mt-2 flex list-none flex-col gap-1 p-0 text-sm">

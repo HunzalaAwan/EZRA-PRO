@@ -190,7 +190,7 @@ export function RequestsInbox({
     <div className="flex flex-col gap-4">
       {toolbar}
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="grid gap-4 content-md:grid-cols-[22rem_minmax(0,1fr)]">
         <ul className="flex list-none flex-col gap-2 p-0">
           {visible.map((request) => {
             const activity = activityOf(request.activitySlug)

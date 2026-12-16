@@ -963,7 +963,7 @@ function CampaignEditor({
 
           {/* ---------- 2. message ---------- */}
           {step === 'message' ? (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
+            <div className="grid gap-6 content-lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
               <div className="flex min-w-0 flex-col gap-5">
                 {draft.channel === 'email' ? (
                   <>
@@ -1067,7 +1067,7 @@ function CampaignEditor({
                 )}
               </div>
 
-              <aside className="flex flex-col gap-2 lg:sticky lg:top-0 lg:self-start">
+              <aside className="flex flex-col gap-2 content-lg:sticky content-lg:top-0 content-lg:self-start">
                 <p className="text-xs font-semibold tracking-wide text-subtle uppercase">What Maya sees</p>
                 {draft.channel === 'email' ? (
                   <EmailPreview design={design} ctx={emailCtx} sender={sender.name} subject={render(draft.subject)} preheader={render(draft.preheader)} scale={0.5} />
@@ -1527,7 +1527,7 @@ function Review({
         </p>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
+      <div className="grid gap-6 content-lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)]">
         <div className="flex min-w-0 flex-col gap-6">
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Who gets it</h3>

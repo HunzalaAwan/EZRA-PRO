@@ -154,7 +154,7 @@ function RulesTab({ pricing, tenantSlug, activities, currency, nowIso, peaks, fi
   }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-5 content-lg:grid-cols-[minmax(0,1fr)_22rem]">
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>

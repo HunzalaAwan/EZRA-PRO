@@ -392,7 +392,7 @@ export function TransferTill({
   const firstLeg = sale.legs[0]
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-5 content-lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5">
           {/* trip */}

@@ -371,7 +371,7 @@ function PlanWizard({
         </div>
       ) : null}
 
-      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid min-w-0 gap-5 content-xl:grid-cols-[minmax(0,1fr)_21rem]">
         {/* ---------- form column ---------- */}
         <div className="min-w-0">
           <Card className="min-w-0 overflow-hidden">
@@ -657,7 +657,7 @@ function PlanWizard({
         </div>
 
         {/* ---------- live preview ---------- */}
-        <aside className="hidden min-w-0 lg:block">
+        <aside className="hidden min-w-0 content-xl:block">
           <div className="sticky top-6 flex flex-col gap-3">
             <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-subtle uppercase">
               <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
@@ -787,6 +787,13 @@ function ReviewStep({
 
   return (
     <>
+      {/* The live preview's column only shows on wide screens; here it is for everyone else. */}
+      <div className="content-xl:hidden">
+        <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-subtle uppercase">Preview</p>
+        <div className="max-w-sm">
+          <MembershipPlanCard plan={draft} currency={currency} />
+        </div>
+      </div>
       <ul className="flex list-none flex-col divide-y divide-line-subtle rounded-2xl border border-line p-0">
         {rows.map((row) => (
           <li key={row.step} className="flex items-start gap-3 px-4 py-3">

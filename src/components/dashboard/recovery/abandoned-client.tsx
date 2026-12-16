@@ -410,7 +410,7 @@ export function AbandonedClient({ rows: initialRows, currency, nowIso, recoveryD
   return (
     <div className="flex flex-col gap-6">
       {/* ---------- hero: what came back ---------- */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-6 content-lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card className="relative min-w-0 overflow-hidden p-0">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_0%_0%,color-mix(in_oklab,var(--success)_14%,transparent),transparent_60%)]" />
           <div className="relative grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto]">

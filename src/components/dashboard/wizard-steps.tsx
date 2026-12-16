@@ -34,7 +34,7 @@ export function StepProgress({
   return (
     <div className="rounded-2xl border border-line bg-surface p-4 shadow-xs">
       {/* mobile */}
-      <div className="sm:hidden">
+      <div className="md:hidden">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-sm font-semibold">
             {current + 1}. {STEPS[current].label}
@@ -55,7 +55,7 @@ export function StepProgress({
       </div>
 
       {/* desktop */}
-      <ol className="hidden list-none items-start gap-1 p-0 sm:flex">
+      <ol className="hidden list-none items-start gap-1 p-0 md:flex">
         {STEPS.map((step, index) => {
           const state = index < current ? 'done' : index === current ? 'active' : 'todo'
           const reachable = index <= furthest
@@ -95,8 +95,8 @@ export function StepProgress({
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'hidden h-px flex-1 origin-left rounded-full transition-colors duration-500 lg:block',
-                      index === STEPS.length - 1 && 'lg:hidden',
+                      'hidden h-px flex-1 origin-left rounded-full transition-colors duration-500 content-lg:block',
+                      index === STEPS.length - 1 && 'content-lg:hidden',
                       index < current ? 'bg-primary' : 'bg-line',
                     )}
                   />
@@ -110,7 +110,7 @@ export function StepProgress({
                   >
                     {step.label}
                   </span>
-                  <span className="hidden truncate text-xs text-faint xl:block">
+                  <span className="hidden truncate text-xs text-faint content-xl:block">
                     {step.hint}
                   </span>
                 </span>
