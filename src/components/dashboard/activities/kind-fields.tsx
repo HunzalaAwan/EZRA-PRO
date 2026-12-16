@@ -366,13 +366,14 @@ export function KindPicker({ value, onChange }: { value: ActivityKind; onChange:
         onValueChange={(next) => {
           if (next !== picked) onChange(next as ActivityKind)
         }}
-        className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid gap-2.5 @md/form:grid-cols-2 @3xl/form:grid-cols-3"
       >
         {PICKER_KINDS.map((kind) => {
           const meta = kind === 'trip' ? TIMED_CARD : ACTIVITY_KIND_META[kind]
           const Icon = KIND_ICONS[kind]
           return (
             <RadioGroupCard
+              stacked
               key={kind}
               value={kind}
               label={meta.label}
@@ -411,7 +412,7 @@ export function ChargeChoice({ value, onChange }: { value: RentalCharge; onChang
   const choices = value === 'hourly' ? [...CHARGE_CHOICES, { value: 'hourly' as const, label: 'Driver by the hour', hint: 'Older setup. By time with a driver does this now.', icon: Clock }] : CHARGE_CHOICES
   return (
     <Section title="How you charge">
-      <div role="radiogroup" aria-label="How you charge" className={cn('grid gap-2', choices.length > 3 ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3')}>
+      <div role="radiogroup" aria-label="How you charge" className={cn('grid gap-2', choices.length > 3 ? '@lg/form:grid-cols-2 @4xl/form:grid-cols-4' : '@2xl/form:grid-cols-3')}>
         {choices.map((choice) => {
           const on = choice.value === value
           const Icon = choice.icon
@@ -649,7 +650,7 @@ export function RentalChargingFields({
           )
         })}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 @lg/form:grid-cols-2 @3xl/form:grid-cols-4">
         {hourly ? (
           <>
             <Field label="Fewest hours" optional error={errors['rental.minHours']}>

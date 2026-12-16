@@ -2347,7 +2347,7 @@ export function ActivityWizard({
               </div>
             </CardHeader>
 
-            <CardContent className="min-w-0">
+            <CardContent className="@container/form min-w-0">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 <motion.div
                   key={currentStep.id}
@@ -3329,10 +3329,11 @@ function DescriptionStep({
                       : { ...pickup, required: false, enabled: draft.arrivalMode === 'pickup' ? false : pickup.enabled },
                 })
               }}
-              className="grid gap-2.5 lg:grid-cols-3"
+              className="grid gap-2.5 @3xl/form:grid-cols-3"
             >
               {ARRIVAL_OPTIONS.map((option) => (
                 <RadioGroupCard
+                  stacked
                   key={option.value}
                   value={option.value}
                   label={option.label}

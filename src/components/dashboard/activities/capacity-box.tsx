@@ -135,7 +135,7 @@ export function CapacityBox({
         Capacity
         {sharedNote ? <span className="text-xs font-normal text-subtle">{sharedNote}</span> : null}
       </h3>
-      <div className={cn('grid gap-4 sm:grid-cols-2', (extraSold ? 3 : 1) + (fewest ? 1 : 0) > 2 && 'xl:grid-cols-4')}>
+      <div className={cn('grid gap-4 sm:grid-cols-2', (extraSold ? 3 : 1) + (fewest ? 1 : 0) > 2 && '@3xl/form:grid-cols-4')}>
         <Field label={words.label} required error={errors.maxCapacity} description={rental ? `Up to the ${stock} in stock.` : undefined}>
           {(control) => (
             <Input

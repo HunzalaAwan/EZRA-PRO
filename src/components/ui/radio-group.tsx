@@ -102,6 +102,8 @@ export interface RadioGroupCardProps
   icon?: React.ReactNode
   /** Right-aligned slot — price, seat count, badge. */
   trailing?: React.ReactNode
+  /** Icon and dot on a top row, the words across the full width below: for cards in a grid. */
+  stacked?: boolean
   children?: React.ReactNode
 }
 
@@ -115,14 +117,60 @@ export function RadioGroupCard({
   description,
   icon,
   trailing,
+  stacked = false,
   children,
   ...props
 }: RadioGroupCardProps) {
+  const dot = (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex size-[1.125rem] shrink-0 items-center justify-center rounded-full',
+        !stacked && 'mt-0.5',
+        'border border-line-strong bg-surface transition-colors duration-200',
+        'group-data-[state=checked]/radio-card:border-primary group-data-[state=checked]/radio-card:bg-primary',
+      )}
+    >
+      <RadioGroupPrimitive.Indicator
+        forceMount
+        className={cn(
+          'block size-[0.4375rem] rounded-full bg-on-primary',
+          'transition-all duration-200 ease-[var(--ease-spring)]',
+          'group-data-[state=unchecked]/radio-card:scale-0 group-data-[state=unchecked]/radio-card:opacity-0',
+        )}
+      />
+    </span>
+  )
+  const tile = icon ? (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'size-9 shrink-0 items-center justify-center rounded-lg',
+        // Side by side, a narrow card drops the icon so the words keep their room.
+        stacked ? 'flex' : 'hidden @3xs/radio-card:flex',
+        'bg-surface-sunken text-subtle transition-colors duration-200',
+        'group-data-[state=checked]/radio-card:bg-primary-soft group-data-[state=checked]/radio-card:text-primary',
+        '[&_svg]:size-4.5 [&_svg]:shrink-0',
+      )}
+    >
+      {icon}
+    </span>
+  ) : null
+  const words = (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-sm font-medium text-foreground">{label}</span>
+      {description ? <span className="text-xs leading-relaxed text-muted">{description}</span> : null}
+      {children}
+    </span>
+  )
+  const end = trailing ? <span className="ml-auto shrink-0 pl-2 text-sm font-semibold text-foreground tabular">{trailing}</span> : null
+
   return (
     <RadioGroupPrimitive.Item
       data-slot="radio-group-card"
       className={cn(
-        'group/radio-card relative flex w-full items-start gap-3 rounded-xl border border-line',
+        'group/radio-card @container/radio-card relative flex w-full rounded-xl border border-line',
+        stacked ? 'h-full flex-col items-stretch gap-3' : 'items-start gap-3',
         'bg-surface p-4 text-left shadow-xs',
         'transition-all duration-200 ease-[var(--ease-out-expo)]',
         'hover:border-line-strong hover:shadow-md motion-reduce:transition-none',
@@ -134,51 +182,26 @@ export function RadioGroupCard({
       )}
       {...props}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'mt-0.5 flex size-[1.125rem] shrink-0 items-center justify-center rounded-full',
-          'border border-line-strong bg-surface transition-colors duration-200',
-          'group-data-[state=checked]/radio-card:border-primary group-data-[state=checked]/radio-card:bg-primary',
-        )}
-      >
-        <RadioGroupPrimitive.Indicator
-          forceMount
-          className={cn(
-            'block size-[0.4375rem] rounded-full bg-on-primary',
-            'transition-all duration-200 ease-[var(--ease-spring)]',
-            'group-data-[state=unchecked]/radio-card:scale-0 group-data-[state=unchecked]/radio-card:opacity-0',
-          )}
-        />
-      </span>
-
-      {icon ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            'flex size-9 shrink-0 items-center justify-center rounded-lg',
-            'bg-surface-sunken text-subtle transition-colors duration-200',
-            'group-data-[state=checked]/radio-card:bg-primary-soft group-data-[state=checked]/radio-card:text-primary',
-            '[&_svg]:size-4.5 [&_svg]:shrink-0',
-          )}
-        >
-          {icon}
-        </span>
-      ) : null}
-
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium text-foreground">{label}</span>
-        {description ? (
-          <span className="text-xs leading-relaxed text-muted">{description}</span>
-        ) : null}
-        {children}
-      </span>
-
-      {trailing ? (
-        <span className="ml-auto shrink-0 pl-2 text-sm font-semibold text-foreground tabular">
-          {trailing}
-        </span>
-      ) : null}
+      {stacked ? (
+        <>
+          {/* Icon and dot on top, the words across the whole card below. */}
+          <span className="flex items-center justify-between gap-3">
+            {tile ?? <span />}
+            <span className="flex items-center gap-2">
+              {end}
+              {dot}
+            </span>
+          </span>
+          {words}
+        </>
+      ) : (
+        <>
+          {dot}
+          {tile}
+          {words}
+          {end}
+        </>
+      )}
     </RadioGroupPrimitive.Item>
   )
 }

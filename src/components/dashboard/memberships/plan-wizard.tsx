@@ -384,7 +384,7 @@ function PlanWizard({
               </div>
             </CardHeader>
 
-            <CardContent className="min-w-0">
+            <CardContent className="@container/form min-w-0">
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 <motion.div
                   key={id}
@@ -402,7 +402,7 @@ function PlanWizard({
                       <fieldset>
                         <legend className="text-[0.8125rem] font-medium">What kind of plan</legend>
                         <p className="mt-0.5 mb-2.5 text-xs text-muted">It decides how the schedule and the join page read.</p>
-                        <div role="radiogroup" aria-label="Kind of plan" className="grid gap-2.5 sm:grid-cols-3">
+                        <div role="radiogroup" aria-label="Kind of plan" className="grid gap-2.5 @xl/form:grid-cols-3">
                           {(Object.keys(KIND_META) as PlanKind[]).map((kind) => {
                             const Icon = KIND_ICON[kind]
                             const on = draft.kind === kind
@@ -429,7 +429,7 @@ function PlanWizard({
                       <Field label="Tagline" optional hint={`${draft.tagline.length}/90`} description="One line under the name, on the card.">
                         {(control) => <Input {...control} value={draft.tagline} onChange={(event) => set({ tagline: event.target.value.slice(0, 90) })} placeholder="One line on what it’s for and who it suits." />}
                       </Field>
-                      <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="grid gap-5 @lg/form:grid-cols-[minmax(0,1fr)_auto]">
                         <Field label="Label on the card" optional description="e.g. Most popular, Best value, New.">
                           {(control) => <Input {...control} value={draft.badge} onChange={(event) => set({ badge: event.target.value.slice(0, 24) })} placeholder="Most popular" />}
                         </Field>
@@ -475,7 +475,7 @@ function PlanWizard({
                         {draft.prices.map((price, index) => {
                           const saving = savingOf(draft, price)
                           return (
-                            <li key={price.id} className="grid items-end gap-2 rounded-2xl border border-line p-3 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]">
+                            <li key={price.id} className="grid items-end gap-2 rounded-2xl border border-line p-3 @2xl/form:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]">
                               <Field label="Shown as">
                                 {(control) => <Input {...control} value={price.label} onChange={(event) => set({ prices: draft.prices.map((entry) => (entry.id === price.id ? { ...entry, label: event.target.value.slice(0, 40) } : entry)) })} placeholder={EVERY_LABEL[price.every]} />}
                               </Field>
@@ -505,7 +505,7 @@ function PlanWizard({
                                   <Trash2 className="size-4" />
                                 </Button>
                               </div>
-                              {index === 0 && draft.prices.length > 1 ? <p className="text-xs text-subtle sm:col-span-4">Shown first on the join page.</p> : null}
+                              {index === 0 && draft.prices.length > 1 ? <p className="text-xs text-subtle @2xl/form:col-span-4">Shown first on the join page.</p> : null}
                             </li>
                           )
                         })}
@@ -525,7 +525,7 @@ function PlanWizard({
                           Add a way to pay
                         </Button>
                       ) : null}
-                      <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="grid gap-5 @lg/form:grid-cols-2">
                         <Field label="Joining fee" optional description="Charged once, with the first payment.">
                           {(control) => <Input {...control} inputMode="decimal" suffix={currency} value={toMajor(draft.joinFee)} onChange={(event) => set({ joinFee: toMinor(event.target.value) })} placeholder="0" />}
                         </Field>
@@ -553,7 +553,7 @@ function PlanWizard({
                       />
                       {draft.schedule.mode === 'hours' ? <HoursEditor slots={draft.schedule.slots} onChange={(slots) => setSchedule({ slots })} /> : null}
                       {draft.schedule.mode === 'timetable' ? <TimetableEditor slots={draft.schedule.slots} error={shown.timetable} onChange={(slots) => setSchedule({ slots })} /> : null}
-                      <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="grid gap-5 @lg/form:grid-cols-2">
                         <Field label={course ? 'Course starts' : 'Season starts'} required={course} optional={!course} error={shown.dates}>
                           {(control) => <Input {...control} type="date" value={draft.schedule.startsOn} onChange={(event) => setSchedule({ startsOn: event.target.value })} />}
                         </Field>
@@ -570,7 +570,7 @@ function PlanWizard({
                   {/* ---------- members: who can join, and the questions ---------- */}
                   {id === 'members' ? (
                     <>
-                      <div className="grid gap-5 sm:grid-cols-2">
+                      <div className="grid gap-5 @lg/form:grid-cols-2">
                         <Field label="Youngest age" optional error={shown.ages}>
                           {(control) => <Input {...control} inputMode="numeric" suffix="years" value={draft.requirements.minAge ? String(draft.requirements.minAge) : ''} onChange={(event) => setRequirements({ minAge: int(event.target.value, 0, 99) })} placeholder="Any" />}
                         </Field>
@@ -834,7 +834,7 @@ function ReviewStep({
             { value: 'link', label: 'Only with its link' },
           ]}
         />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 @lg/form:grid-cols-2">
           <Field label="Member limit" optional description="Most people on it at once. Empty for no limit.">
             {(control) => <Input {...control} inputMode="numeric" value={draft.memberLimit ? String(draft.memberLimit) : ''} onChange={(event) => set({ memberLimit: int(event.target.value, 0, 100000) })} placeholder="No limit" />}
           </Field>
@@ -916,7 +916,7 @@ function TimetableEditor({ slots, error, onChange }: { slots: ScheduleSlot[]; er
       {slots.length > 0 ? (
         <ul className="flex list-none flex-col gap-2 p-0">
           {timetable(slots).map((slot) => (
-            <li key={slot.id} className="grid items-center gap-2 rounded-2xl border border-line p-2.5 sm:grid-cols-[9rem_auto_minmax(0,1fr)_auto]">
+            <li key={slot.id} className="grid items-center gap-2 rounded-2xl border border-line p-2.5 @2xl/form:grid-cols-[9rem_auto_minmax(0,1fr)_auto]">
               <Select value={String(slot.day)} onValueChange={(day) => update(slot.id, { day: Number(day) })}>
                 <SelectTrigger aria-label="Day">
                   <SelectValue />

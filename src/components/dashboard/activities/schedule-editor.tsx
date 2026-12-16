@@ -298,10 +298,11 @@ export function ModePicker({
         <RadioGroup
           value={value}
           onValueChange={(next) => onChange(next as ScheduleMode)}
-          className="grid gap-2.5 lg:grid-cols-3"
+          className="grid gap-2.5 @3xl/form:grid-cols-3"
         >
           {SCHEDULE_MODES.map((option) => (
             <RadioGroupCard
+              stacked
               key={option.value}
               value={option.value}
               label={option.label}
@@ -1075,7 +1076,7 @@ function DayCapacity({
               </Button>
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <div className="mt-3 grid grid-cols-2 gap-2 @lg/form:grid-cols-4 @3xl/form:grid-cols-7">
             {days.map((day) => {
               const value = overrides[day]
               return (

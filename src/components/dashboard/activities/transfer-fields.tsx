@@ -257,7 +257,7 @@ export function RideTiming({ value, onChange }: { value: DraftTransfer; onChange
     <section className="flex flex-col gap-4 rounded-xl border border-line p-4">
       <h3 className="text-sm font-semibold">Ride timing</h3>
       {fields ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 @lg/form:grid-cols-2 @3xl/form:grid-cols-3">
           {hubbed ? (
             <>
               <Field label={words.arrives}>

@@ -279,10 +279,10 @@ export function DiningBasicsFields({
         <RadioGroup
           value={dining.format}
           onValueChange={(value) => set({ format: value as DiningFormat })}
-          className="grid gap-2.5 sm:grid-cols-2"
+          className="grid gap-2.5 @md/form:grid-cols-2"
         >
           {FORMAT_OPTIONS.map((option) => (
-            <RadioGroupCard key={option.value} value={option.value} label={option.label} description={option.description} icon={option.icon} />
+            <RadioGroupCard stacked key={option.value} value={option.value} label={option.label} description={option.description} icon={option.icon} />
           ))}
         </RadioGroup>
       </fieldset>
@@ -460,10 +460,10 @@ export function DiningBookingFields({ dining, onChange, errors, currency }: Dini
       <RadioGroup
         value={dining.bookingMode}
         onValueChange={(value) => set({ bookingMode: value as DiningBookingMode })}
-        className="grid gap-2.5 sm:grid-cols-3"
+        className="grid gap-2.5 @3xl/form:grid-cols-3"
       >
         {BOOKING_MODE_OPTIONS.map((option) => (
-          <RadioGroupCard key={option.value} value={option.value} label={option.label} description={option.description} icon={option.icon} />
+          <RadioGroupCard stacked key={option.value} value={option.value} label={option.label} description={option.description} icon={option.icon} />
         ))}
       </RadioGroup>
 

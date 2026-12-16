@@ -260,7 +260,7 @@ export function ChannelsSettingsClient({ tenant }: { tenant: Tenant }) {
             {email.status !== 'verified' ? <span className="block text-xs text-subtle">Our shared address ({SHARED_MAIL_DOMAIN}) until your domain is connected. Replies still reach you.</span> : null}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 content-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
             <Field label="Sender name" description="What the inbox shows as From.">
               {(control) => <Input {...control} value={email.senderName} onChange={(e) => setEmail({ senderName: e.target.value })} />}
             </Field>
@@ -504,7 +504,7 @@ function PhoneSection({ tenant, settings, save }: { tenant: Tenant } & Pick<Retu
                 </div>
                 {results ? (
                   <div className="flex flex-col gap-3">
-                    <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Available numbers">
+                    <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 content-xl:grid-cols-3" role="radiogroup" aria-label="Available numbers">
                       {results.map((entry) => (
                         <li key={entry.e164}>
                           <button
