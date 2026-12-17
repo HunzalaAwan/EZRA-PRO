@@ -13,9 +13,7 @@ import Link from 'next/link'
 import {
   CalendarCheck,
   CalendarDays,
-  CalendarRange,
   Download,
-  GanttChart,
   List,
   Hourglass,
   Plus,
@@ -55,20 +53,15 @@ import { fetchDeskRows } from '@/lib/actions/dashboard'
 import { BookingsDisplayMenu, BookingsTable } from '@/components/dashboard/bookings/bookings-table'
 import { BookingDetailSheet } from '@/components/dashboard/bookings/booking-detail-sheet'
 import { NewBookingDialog } from '@/components/dashboard/bookings/new-booking-dialog'
-import { BookingsCalendar, calendarRange, type BookingsLayout, type CalendarLayout } from '@/components/dashboard/bookings/bookings-calendar'
+import { BookingsCalendar, monthRange } from '@/components/dashboard/bookings/bookings-calendar'
 
+type BookingsLayout = 'list' | 'month'
 const LAYOUTS: SegmentedOption<BookingsLayout>[] = [
   { value: 'list', label: 'List', icon: List },
   { value: 'month', label: 'Month', icon: CalendarDays },
-  { value: 'week', label: 'Week', icon: CalendarRange },
-  { value: 'day', label: 'Day', icon: GanttChart },
 ]
 const LAYOUT_KEY = 'ezra:bookings-layout'
-const LAYOUT_HINT: Record<CalendarLayout, string> = {
-  month: 'How full each day is. Pick a day for its time slots.',
-  week: 'Every time slot this week, by the hour',
-  day: 'One row per activity, so clashes and gaps show',
-}
+const MONTH_HINT = 'Every booking by day. Pick a day to see who is coming.'
 
 /* ==========================================================================
    THE RESERVATIONS DESK
@@ -254,12 +247,12 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
   const [density, setDensity] = React.useState<Density>('compact')
   const [groupByDay, setGroupByDay] = React.useState(true)
 
-  /* The list, or the bookings on a calendar: a month, a week or a day. Kept between visits. */
+  /* The list, or a month calendar. Kept between visits. */
   const [layout, setLayoutState] = React.useState<BookingsLayout>('list')
   const [anchor, setAnchor] = React.useState(TODAY_KEY)
   React.useEffect(() => {
     const saved = window.localStorage.getItem(LAYOUT_KEY)
-    if (saved === 'month' || saved === 'week' || saved === 'day') setLayoutState(saved)
+    if (saved === 'month') setLayoutState(saved)
   }, [])
   const setLayout = (next: BookingsLayout) => {
     setLayoutState(next)
@@ -274,14 +267,13 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
   React.useEffect(() => {
     if (layout === 'list') return
     // A week at a time, so a busy month is never cut short by the server's page size.
-    const { from, to } = calendarRange(layout, anchor)
+    const { from, to } = monthRange(anchor)
     for (let day = from; day <= to; day = shiftDay(day, 7)) {
       const end = shiftDay(day, 6)
       ensureDays({ from: day, to: end < to ? end : to })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, anchor])
-  const nowMinutes = new Date(NOW).getHours() * 60 + new Date(NOW).getMinutes()
 
   /* ----------------------------------------------------------------------
      KPI strip — today against yesterday, both computed from real rows
@@ -718,7 +710,7 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
               <Segmented options={viewOptions} value={view} onValueChange={applyView} label="Booking views" size="md" className="min-w-max" />
             </div>
           ) : null}
-          <p className="min-w-0 text-xs text-subtle">{layout === 'list' ? viewHint : LAYOUT_HINT[layout]}</p>
+          <p className="min-w-0 text-xs text-subtle">{layout === 'list' ? viewHint : MONTH_HINT}</p>
           <Segmented options={LAYOUTS} value={layout} onValueChange={setLayout} label="Show bookings as" size="md" hideLabelsOnMobile className="ml-auto" />
         </div>
 
@@ -752,16 +744,10 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
           ================================================================== */}
       {layout !== 'list' ? (
         <BookingsCalendar
-          layout={layout}
           anchor={anchor}
           onAnchorChange={setAnchor}
-          onLayoutChange={(next, day) => {
-            setLayout(next)
-            setAnchor(day)
-          }}
           rows={baseRows}
           todayKey={TODAY_KEY}
-          nowMinutes={nowMinutes}
           currency={tenant.currency}
           loading={loadingDays}
           onOpenBooking={openRow}
