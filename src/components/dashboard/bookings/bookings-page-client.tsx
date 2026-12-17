@@ -61,7 +61,7 @@ const LAYOUTS: SegmentedOption<BookingsLayout>[] = [
   { value: 'month', label: 'Month', icon: CalendarDays },
 ]
 const LAYOUT_KEY = 'ezra:bookings-layout'
-const MONTH_HINT = 'Every booking by day. Pick a day to see who is coming.'
+const MONTH_HINT = 'Click any day to see all of its bookings.'
 
 /* ==========================================================================
    THE RESERVATIONS DESK
