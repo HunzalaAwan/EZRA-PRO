@@ -270,6 +270,8 @@ export interface BookingsFiltersProps {
   onReset?: () => void
   resultSummary?: React.ReactNode
   trailing?: React.ReactNode
+  /** Off where the page picks its own days, as the calendar views do. */
+  showDates?: boolean
   className?: string
 }
 
@@ -285,6 +287,7 @@ export function BookingsFilters({
   onReset,
   resultSummary,
   trailing,
+  showDates = true,
   className,
 }: BookingsFiltersProps) {
   return (
@@ -298,7 +301,7 @@ export function BookingsFilters({
         shortcut={false}
         fieldClassName="w-full rounded-lg sm:w-64"
       />
-      <BookingDatePicker value={filters.range} onChange={onRangeChange} todayKey={todayKey} bookedDays={bookedDays} />
+      {showDates ? <BookingDatePicker value={filters.range} onChange={onRangeChange} todayKey={todayKey} bookedDays={bookedDays} /> : null}
       <FiltersPopover filters={filters} onFiltersChange={onFiltersChange} activities={activities} locations={locations} />
       <ActiveChips filters={filters} onFiltersChange={onFiltersChange} activities={activities} locations={locations} />
       {resettable && onReset ? (

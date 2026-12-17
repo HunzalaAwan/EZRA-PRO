@@ -12,7 +12,11 @@ import { CancelBookingDialog, type ChangeTarget } from '@/components/dashboard/b
 import Link from 'next/link'
 import {
   CalendarCheck,
+  CalendarDays,
+  CalendarRange,
   Download,
+  GanttChart,
+  List,
   Hourglass,
   Plus,
   Printer,
@@ -51,6 +55,20 @@ import { fetchDeskRows } from '@/lib/actions/dashboard'
 import { BookingsDisplayMenu, BookingsTable } from '@/components/dashboard/bookings/bookings-table'
 import { BookingDetailSheet } from '@/components/dashboard/bookings/booking-detail-sheet'
 import { NewBookingDialog } from '@/components/dashboard/bookings/new-booking-dialog'
+import { BookingsCalendar, calendarRange, type BookingsLayout, type CalendarLayout } from '@/components/dashboard/bookings/bookings-calendar'
+
+const LAYOUTS: SegmentedOption<BookingsLayout>[] = [
+  { value: 'list', label: 'List', icon: List },
+  { value: 'month', label: 'Month', icon: CalendarDays },
+  { value: 'week', label: 'Week', icon: CalendarRange },
+  { value: 'day', label: 'Day', icon: GanttChart },
+]
+const LAYOUT_KEY = 'ezra:bookings-layout'
+const LAYOUT_HINT: Record<CalendarLayout, string> = {
+  month: 'How full each day is. Pick a day for its time slots.',
+  week: 'Every time slot this week, by the hour',
+  day: 'One row per activity, so clashes and gaps show',
+}
 
 /* ==========================================================================
    THE RESERVATIONS DESK
@@ -128,7 +146,8 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
   /* Days outside the first load are fetched from the server when picked, and kept. */
   const [fetched, setFetched] = React.useState<DeskRow[]>([])
   const [fetchedDays, setFetchedDays] = React.useState<{ from: string; to: string }[]>([])
-  const [loadingDays, setLoadingDays] = React.useState(false)
+  const [fetching, setFetching] = React.useState(0)
+  const loadingDays = fetching > 0
   const activityById = React.useMemo(() => new Map(activities.map((activity) => [activity.id, activity])), [activities])
   const sourceRows = React.useMemo(() => {
     const seen = new Set(firstRows.map((row) => row.booking.id))
@@ -142,7 +161,7 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
     if (!range || !loaded) return
     const covered = (from: string, to: string) => range.from >= from && range.to <= to
     if (covered(loaded.from, loaded.to) || fetchedDays.some((entry) => covered(entry.from, entry.to))) return
-    setLoadingDays(true)
+    setFetching((count) => count + 1)
     fetchDeskRows(tenant.id, range.from, range.to)
       .then((rows) => {
         setFetched((current) => {
@@ -151,7 +170,7 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
         })
         setFetchedDays((current) => [...current, range])
       })
-      .finally(() => setLoadingDays(false))
+      .finally(() => setFetching((count) => count - 1))
   }
   /* Refunds and cancellations made at this desk, layered over the server rows. */
   const [adjustments, setAdjustments] = React.useState<Record<string, { refunded: number; cancelled: boolean }>>({})
@@ -234,6 +253,35 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
   const [newBookingOpen, setNewBookingOpen] = React.useState(false)
   const [density, setDensity] = React.useState<Density>('compact')
   const [groupByDay, setGroupByDay] = React.useState(true)
+
+  /* The list, or the bookings on a calendar: a month, a week or a day. Kept between visits. */
+  const [layout, setLayoutState] = React.useState<BookingsLayout>('list')
+  const [anchor, setAnchor] = React.useState(TODAY_KEY)
+  React.useEffect(() => {
+    const saved = window.localStorage.getItem(LAYOUT_KEY)
+    if (saved === 'month' || saved === 'week' || saved === 'day') setLayoutState(saved)
+  }, [])
+  const setLayout = (next: BookingsLayout) => {
+    setLayoutState(next)
+    setSelectedIds([])
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next)
+    } catch {
+      // Private browsing: the choice just isn't remembered.
+    }
+  }
+  // The calendar's days come from the server when they're outside what's loaded.
+  React.useEffect(() => {
+    if (layout === 'list') return
+    // A week at a time, so a busy month is never cut short by the server's page size.
+    const { from, to } = calendarRange(layout, anchor)
+    for (let day = from; day <= to; day = shiftDay(day, 7)) {
+      const end = shiftDay(day, 6)
+      ensureDays({ from: day, to: end < to ? end : to })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, anchor])
+  const nowMinutes = new Date(NOW).getHours() * 60 + new Date(NOW).getMinutes()
 
   /* ----------------------------------------------------------------------
      KPI strip — today against yesterday, both computed from real rows
@@ -664,11 +712,14 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
           TOOLBAR — status tabs and the saved view, then search and filters
           ================================================================== */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="-mx-1 min-w-0 overflow-x-auto px-1 no-scrollbar">
-            <Segmented options={viewOptions} value={view} onValueChange={applyView} label="Booking views" size="md" className="min-w-max" />
-          </div>
-          {viewHint ? <p className="text-xs text-subtle">{viewHint}</p> : null}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {layout === 'list' ? (
+            <div className="-mx-1 min-w-0 overflow-x-auto px-1 no-scrollbar">
+              <Segmented options={viewOptions} value={view} onValueChange={applyView} label="Booking views" size="md" className="min-w-max" />
+            </div>
+          ) : null}
+          <p className="min-w-0 text-xs text-subtle">{layout === 'list' ? viewHint : LAYOUT_HINT[layout]}</p>
+          <Segmented options={LAYOUTS} value={layout} onValueChange={setLayout} label="Show bookings as" size="md" hideLabelsOnMobile className="ml-auto" />
         </div>
 
         <BookingsFilters
@@ -679,11 +730,12 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
           bookedDays={bookedDays}
           activities={activities}
           locations={locations.map((site) => ({ id: site.id, name: site.name }))}
-          resettable={view !== 'today' || filters.search.trim() !== '' || activeFilterCount(filters) > 0}
-          onReset={clearEverything}
-          resultSummary={<>{formatNumber(sortedRows.length)} {sortedRows.length === 1 ? 'booking' : 'bookings'}</>}
+          showDates={layout === 'list'}
+          resettable={layout === 'list' ? view !== 'today' || filters.search.trim() !== '' || activeFilterCount(filters) > 0 : filters.search.trim() !== '' || activeFilterCount(filters) > 0}
+          onReset={layout === 'list' ? clearEverything : () => setFilters((current) => ({ ...DEFAULT_BOOKING_FILTERS, range: current.range }))}
+          resultSummary={layout === 'list' ? <>{formatNumber(sortedRows.length)} {sortedRows.length === 1 ? 'booking' : 'bookings'}</> : undefined}
           trailing={
-            <BookingsDisplayMenu
+            layout !== 'list' ? undefined : <BookingsDisplayMenu
               density={density}
               onDensityChange={setDensity}
               groupByDay={groupByDay}
@@ -698,6 +750,24 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
       {/* ==================================================================
           TABLE
           ================================================================== */}
+      {layout !== 'list' ? (
+        <BookingsCalendar
+          layout={layout}
+          anchor={anchor}
+          onAnchorChange={setAnchor}
+          onLayoutChange={(next, day) => {
+            setLayout(next)
+            setAnchor(day)
+          }}
+          rows={baseRows}
+          todayKey={TODAY_KEY}
+          nowMinutes={nowMinutes}
+          currency={tenant.currency}
+          loading={loadingDays}
+          onOpenBooking={openRow}
+          onMessage={setComposeFor}
+        />
+      ) : (
       <BookingsTable
         rows={pageRows}
         currency={tenant.currency}
@@ -726,6 +796,7 @@ export function BookingsPageClient({ tenant, allRows: firstRows, activities, loc
         groupByDay={groupByDay}
         loading={loadingDays}
       />
+      )}
 
       {/* ==================================================================
           OVERLAYS
