@@ -54,11 +54,11 @@ import { cn, formatCurrency } from '@/lib/utils'
 import type { Tenant } from '@/types'
 
 /* ==========================================================================
-   DOMAINS & NUMBERS
-   Three setups, each a short guided flow:
+   DOMAINS & EMAIL, and PHONE NUMBER (two settings pages, one store)
+   Domains & email:
    1. Email: send as bookings@yourdomain.com, proven with five DNS records.
    2. Storefront: book.yourdomain.com, one CNAME and a TXT, then SSL.
-   3. Phone: a new local or toll-free number, or your own verified number,
+   Phone number: a new local or toll-free number, or your own verified number,
       with call forwarding, voicemail, missed-call text-back and, in the US,
       the carrier registration every business texting number needs.
    ========================================================================== */
@@ -147,17 +147,14 @@ function Records({ records, onCheck, checking }: { records: DnsRecord[]; onCheck
   )
 }
 
-export function ChannelsSettingsClient({ tenant }: { tenant: Tenant }) {
+export function DomainsSettingsClient({ tenant }: { tenant: Tenant }) {
   const { settings, save } = useChannels(tenant)
   const [checking, setChecking] = React.useState<'email' | 'storefront' | null>(null)
-  const { email, storefront, phone } = settings
+  const { email, storefront } = settings
 
-  const needsRegistration = countryMeta(phone.country).registration && phone.registration.status !== 'approved'
-  const phoneStep: SetupStatus = phone.status === 'verified' && needsRegistration ? 'pending' : phone.status
   const steps = [
     { id: 'email', label: 'Email domain', status: email.status, icon: Mail },
     { id: 'storefront', label: 'Storefront domain', status: storefront.status, icon: Globe },
-    { id: 'phone', label: 'Texting and calling number', status: phoneStep, icon: Phone },
   ]
   const doneCount = steps.filter((step) => step.status === 'verified').length
 
@@ -205,13 +202,13 @@ export function ChannelsSettingsClient({ tenant }: { tenant: Tenant }) {
       {/* ---------- progress ---------- */}
       <Card>
         <CardHeader className="flex flex-col items-start gap-1">
-          <CardTitle>Domains & numbers</CardTitle>
+          <CardTitle>Domains & email</CardTitle>
           <CardDescription>
-            Send email from your own address, put the storefront on your own domain, and text and take calls on a business number. {doneCount} of 3 set up.
+            Send email from your own address and put your booking site on your own web address. {doneCount} of 2 set up.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ol className="grid list-none gap-2 p-0 sm:grid-cols-3">
+          <ol className="grid list-none gap-2 p-0 sm:grid-cols-2">
             {steps.map((step, index) => (
               <li key={step.id}>
                 <a
@@ -229,7 +226,7 @@ export function ChannelsSettingsClient({ tenant }: { tenant: Tenant }) {
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-foreground">{step.label}</span>
                     <span className="block text-xs text-subtle">
-                      {step.status === 'verified' ? 'Done' : step.status === 'pending' ? (step.id === 'phone' ? 'Calls ready · register for texting' : 'Waiting for DNS') : 'Not set up yet'}
+                      {step.status === 'verified' ? 'Done' : step.status === 'pending' ? 'Waiting for DNS' : 'Not set up yet'}
                     </span>
                   </span>
                 </a>
@@ -375,17 +372,20 @@ export function ChannelsSettingsClient({ tenant }: { tenant: Tenant }) {
         </CardContent>
       </Card>
 
-      {/* ---------- 3. phone ---------- */}
-      <PhoneSection tenant={tenant} settings={settings} save={save} />
     </div>
   )
 }
 
 /* ==========================================================================
-   PHONE
+   PHONE NUMBER
+   Three cards, in the order you set them up:
+   1. The number: a new local or toll-free one, or your own, verified by a call.
+   2. Texting registration: what US carriers require before they deliver.
+   3. Calls and voicemail: forwarding, hours, the greeting, missed-call texts.
    ========================================================================== */
 
-function PhoneSection({ tenant, settings, save }: { tenant: Tenant } & Pick<ReturnType<typeof useChannels>, 'settings' | 'save'>) {
+export function PhoneSettingsClient({ tenant }: { tenant: Tenant }) {
+  const { settings, save } = useChannels(tenant)
   const phone = settings.phone
   const meta = countryMeta(phone.country)
   const setPhone = (patch: Partial<typeof phone>) => save((current) => ({ ...current, phone: { ...current.phone, ...patch } }))
@@ -393,6 +393,10 @@ function PhoneSection({ tenant, settings, save }: { tenant: Tenant } & Pick<Retu
   const [results, setResults] = React.useState<AvailableNumber[] | null>(null)
   const [pick, setPick] = React.useState<string>('')
   const [code, setCode] = React.useState<{ sent: string; typed: string } | null>(null)
+
+  const active = phone.status === 'verified'
+  const reg = phone.registration
+  const registered = !meta.registration || reg.status === 'approved'
 
   const search = () => {
     const found = searchNumbers(phone.country, areaCode, phone.kind, tenant.city)
@@ -404,7 +408,7 @@ function PhoneSection({ tenant, settings, save }: { tenant: Tenant } & Pick<Retu
     if (!pick) return
     setPhone({ number: pick, status: 'verified', mode: 'new' })
     setResults(null)
-    toast.success(`${formatPhone(pick)} is yours`, { description: meta.registration ? 'Calls work now. Register for texting below so carriers deliver your texts.' : 'Calls and texts work now.' })
+    toast.success(`${formatPhone(pick)} is yours`, { description: meta.registration ? 'Calls work now. Register for texting so carriers deliver your texts.' : 'Calls and texts work now.' })
   }
 
   const sendCode = () => {
@@ -425,249 +429,329 @@ function PhoneSection({ tenant, settings, save }: { tenant: Tenant } & Pick<Retu
     toast('Number released')
   }
 
-  const reg = phone.registration
+  const steps = [
+    { id: 'number', label: 'Business number', done: active, note: active ? formatPhone(phone.number) : 'Not set up yet', icon: Phone },
+    ...(meta.registration
+      ? [{ id: 'registration', label: 'Texting registration', done: reg.status === 'approved', note: reg.status === 'approved' ? 'Approved' : reg.status === 'pending' ? 'In review' : active ? 'Needed to send texts' : 'After the number', icon: ShieldCheck }]
+      : []),
+    { id: 'calls', label: 'Calls and voicemail', done: active && phone.forwardTo.trim() !== '', note: !active ? 'After the number' : phone.forwardTo.trim() ? `Ringing ${phone.forwardTo}` : 'Choose where calls ring', icon: PhoneForwarded },
+  ]
+  const doneCount = steps.filter((step) => step.done).length
 
   return (
-    <Card id="phone" className="scroll-mt-24">
-      <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Phone className="size-4 text-primary" aria-hidden="true" />
-            Texting and calling number
-          </CardTitle>
-          <CardDescription>Reminders and weather updates go out by text from this number. Guests can text back into your Inbox, and calls ring through to you.</CardDescription>
-        </div>
-        <StatusBadge status={phone.status} labels={{ verified: 'Active' }} />
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5">
-        {phone.status !== 'verified' ? (
-          <>
-            <div role="radiogroup" aria-label="Which number" className="grid gap-2 md:grid-cols-2">
-              {([
-                ['new', 'Get a new number', 'A local or toll-free number, ready in a minute. From $1.50 a month.', Smartphone],
-                ['own', 'Use the number I have', 'Keep the number on your flyers. We verify it with a call.', PhoneForwarded],
-              ] as const).map(([value, label, hint, Icon]) => {
-                const on = (phone.mode === 'none' ? 'new' : phone.mode) === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPhone({ mode: value })}
-                    className={cn('flex items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors', on ? 'border-primary bg-primary-soft/30' : 'border-line hover:border-line-strong')}
-                  >
-                    <Icon className={cn('mt-0.5 size-4 shrink-0', on ? 'text-primary' : 'text-faint')} aria-hidden="true" />
-                    <span>
-                      <span className="block text-sm font-medium text-foreground">{label}</span>
-                      <span className="block text-xs text-subtle">{hint}</span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+    <div className="flex flex-col gap-6">
+      {/* ---------- progress ---------- */}
+      <Card>
+        <CardHeader className="flex flex-col items-start gap-1">
+          <CardTitle>Phone number</CardTitle>
+          <CardDescription>
+            A business number for texting guests and taking calls. Reminders and weather updates go out from it, and replies land in your Inbox. {doneCount} of {steps.length} set up.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ol className={cn('grid list-none gap-2 p-0', steps.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+            {steps.map((step, index) => (
+              <li key={step.id}>
+                <a
+                  href={`#${step.id}`}
+                  className={cn('flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors hover:border-line-strong', step.done ? 'border-success/30 bg-success-soft/30' : 'border-line')}
+                >
+                  {step.done ? (
+                    <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden="true" />
+                  ) : (
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-xs font-semibold text-muted">{index + 1}</span>
+                  )}
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-foreground">{step.label}</span>
+                    <span className="block truncate text-xs text-subtle">{step.note}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
 
-            {phone.mode !== 'own' ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-end gap-3">
-                  <Field label="Country">
-                    <Select value={phone.country} onValueChange={(country) => { setPhone({ country }); setResults(null) }}>
-                      <SelectTrigger className="w-48" aria-label="Country">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PHONE_COUNTRIES.map((entry) => (
-                          <SelectItem key={entry.code} value={entry.code}>
-                            {entry.name} ({entry.dial})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Segmented
-                    label="Number type"
-                    value={phone.kind}
-                    onValueChange={(kind) => { setPhone({ kind }); setResults(null) }}
-                    options={[
-                      { value: 'local', label: 'Local' },
-                      { value: 'toll_free', label: 'Toll-free' },
-                    ]}
-                  />
-                  {phone.kind === 'local' ? (
-                    <Field label="Area code">
-                      {(control) => <Input {...control} className="w-28" value={areaCode} inputMode="numeric" onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, '').slice(0, 3))} />}
-                    </Field>
-                  ) : null}
-                  <Button variant="secondary" leftIcon={<Search />} onClick={search}>
-                    Find numbers
-                  </Button>
-                </div>
-                {results ? (
-                  <div className="flex flex-col gap-3">
-                    <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 content-xl:grid-cols-3" role="radiogroup" aria-label="Available numbers">
-                      {results.map((entry) => (
-                        <li key={entry.e164}>
-                          <button
-                            type="button"
-                            role="radio"
-                            aria-checked={pick === entry.e164}
-                            onClick={() => setPick(entry.e164)}
-                            className={cn('w-full rounded-xl border px-3.5 py-3 text-left transition-colors', pick === entry.e164 ? 'border-primary bg-primary-soft/30' : 'border-line hover:border-line-strong')}
-                          >
-                            <span className="block font-mono text-sm font-semibold tabular-nums">{formatPhone(entry.e164)}</span>
-                            <span className="block text-xs text-subtle">
-                              {entry.locality} · Text and calls · {formatCurrency(entry.monthly, 'USD')}/mo
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button className="sm:w-fit" leftIcon={<CheckCircle2 />} onClick={buy} disabled={!pick}>
-                      Get {pick ? formatPhone(pick) : 'this number'}
-                    </Button>
-                  </div>
-                ) : null}
+      {/* ---------- 1. the number ---------- */}
+      <Card id="number" className="scroll-mt-24">
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Phone className="size-4 text-primary" aria-hidden="true" />
+              Your business number
+            </CardTitle>
+            <CardDescription>Get a new local or toll-free number, or keep the one guests already know.</CardDescription>
+          </div>
+          <StatusBadge status={phone.status} labels={{ verified: 'Active' }} />
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {!active ? (
+            <>
+              <div role="radiogroup" aria-label="Which number" className="grid gap-2 md:grid-cols-2">
+                {([
+                  ['new', 'Get a new number', 'A local or toll-free number, ready in a minute. From $1.50 a month.', Smartphone],
+                  ['own', 'Use the number I have', 'Keep the number on your flyers. We verify it with a call.', PhoneForwarded],
+                ] as const).map(([value, label, hint, Icon]) => {
+                  const on = (phone.mode === 'none' ? 'new' : phone.mode) === value
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setPhone({ mode: value })}
+                      className={cn('flex items-start gap-3 rounded-xl border px-4 py-3 text-left transition-colors', on ? 'border-primary bg-primary-soft/30' : 'border-line hover:border-line-strong')}
+                    >
+                      <Icon className={cn('mt-0.5 size-4 shrink-0', on ? 'text-primary' : 'text-faint')} aria-hidden="true" />
+                      <span>
+                        <span className="block text-sm font-medium text-foreground">{label}</span>
+                        <span className="block text-xs text-subtle">{hint}</span>
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-end gap-3">
-                  <Field label="Your number" description="The business mobile or landline guests already call.">
-                    {(control) => <Input {...control} type="tel" className="w-60" value={phone.own.number} onChange={(e) => setPhone({ own: { ...phone.own, number: e.target.value } })} />}
-                  </Field>
-                  <Button variant="secondary" leftIcon={<Phone />} onClick={sendCode} disabled={phone.own.number.replace(/\D/g, '').length < 8}>
-                    Call me with a code
-                  </Button>
-                </div>
-                {code ? (
+
+              {phone.mode !== 'own' ? (
+                <div className="flex flex-col gap-4">
                   <div className="flex flex-wrap items-end gap-3">
-                    <Field label="Six-digit code">
-                      {(control) => <Input {...control} className="w-36 font-mono tracking-widest" inputMode="numeric" value={code.typed} onChange={(e) => setCode({ ...code, typed: e.target.value.replace(/\D/g, '').slice(0, 6) })} />}
+                    <Field label="Country">
+                      <Select value={phone.country} onValueChange={(country) => { setPhone({ country }); setResults(null) }}>
+                        <SelectTrigger className="w-48" aria-label="Country">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PHONE_COUNTRIES.map((entry) => (
+                            <SelectItem key={entry.code} value={entry.code}>
+                              {entry.name} ({entry.dial})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </Field>
-                    <Button leftIcon={<ShieldCheck />} onClick={verifyOwn} disabled={code.typed.length !== 6}>
-                      Verify
+                    <Segmented
+                      label="Number type"
+                      value={phone.kind}
+                      onValueChange={(kind) => { setPhone({ kind }); setResults(null) }}
+                      options={[
+                        { value: 'local', label: 'Local' },
+                        { value: 'toll_free', label: 'Toll-free' },
+                      ]}
+                    />
+                    {phone.kind === 'local' ? (
+                      <Field label="Area code">
+                        {(control) => <Input {...control} className="w-28" value={areaCode} inputMode="numeric" onChange={(e) => setAreaCode(e.target.value.replace(/\D/g, '').slice(0, 3))} />}
+                      </Field>
+                    ) : null}
+                    <Button variant="secondary" leftIcon={<Search />} onClick={search}>
+                      Find numbers
                     </Button>
                   </div>
-                ) : null}
-                <p className="text-xs text-subtle">
-                  A landline can be text-enabled without changing carrier. To move the number to us completely, choose porting after it is verified; it takes 5 to 10 business days and calls keep working throughout.
-                </p>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {/* ---------- active number ---------- */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success-soft/30 px-4 py-3">
-              <div>
-                <p className="text-xs text-subtle">{phone.mode === 'own' ? 'Your own number' : `${phone.kind === 'toll_free' ? 'Toll-free' : 'Local'} number`} · texts and calls</p>
-                <p className="font-mono text-lg font-semibold tabular-nums">{formatPhone(phone.number)}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <IconButton aria-label="Copy number" variant="outline" size="sm" onClick={() => copy(phone.number, 'Number copied')}>
-                  <Copy aria-hidden="true" />
-                </IconButton>
-                {phone.mode === 'own' && !phone.own.porting ? (
-                  <Button variant="secondary" size="sm" onClick={() => { setPhone({ own: { ...phone.own, porting: true } }); toast.success('Port request sent', { description: 'We will email the carrier form. Takes 5–10 business days.' }) }}>
-                    Move number to EZRA
+                  {results ? (
+                    <div className="flex flex-col gap-3">
+                      <ul className="grid list-none gap-2 p-0 sm:grid-cols-2 content-xl:grid-cols-3" role="radiogroup" aria-label="Available numbers">
+                        {results.map((entry) => (
+                          <li key={entry.e164}>
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={pick === entry.e164}
+                              onClick={() => setPick(entry.e164)}
+                              className={cn('w-full rounded-xl border px-3.5 py-3 text-left transition-colors', pick === entry.e164 ? 'border-primary bg-primary-soft/30' : 'border-line hover:border-line-strong')}
+                            >
+                              <span className="block font-mono text-sm font-semibold tabular-nums">{formatPhone(entry.e164)}</span>
+                              <span className="block text-xs text-subtle">
+                                {entry.locality} · Text and calls · {formatCurrency(entry.monthly, 'USD')}/mo
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button className="sm:w-fit" leftIcon={<CheckCircle2 />} onClick={buy} disabled={!pick}>
+                        Get {pick ? formatPhone(pick) : 'this number'}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Your number" description="The business mobile or landline guests already call.">
+                      {(control) => <Input {...control} type="tel" className="w-60" value={phone.own.number} onChange={(e) => setPhone({ own: { ...phone.own, number: e.target.value } })} />}
+                    </Field>
+                    <Button variant="secondary" leftIcon={<Phone />} onClick={sendCode} disabled={phone.own.number.replace(/\D/g, '').length < 8}>
+                      Call me with a code
+                    </Button>
+                  </div>
+                  {code ? (
+                    <div className="flex flex-wrap items-end gap-3">
+                      <Field label="Six-digit code">
+                        {(control) => <Input {...control} className="w-36 font-mono tracking-widest" inputMode="numeric" value={code.typed} onChange={(e) => setCode({ ...code, typed: e.target.value.replace(/\D/g, '').slice(0, 6) })} />}
+                      </Field>
+                      <Button leftIcon={<ShieldCheck />} onClick={verifyOwn} disabled={code.typed.length !== 6}>
+                        Verify
+                      </Button>
+                    </div>
+                  ) : null}
+                  <p className="text-xs text-subtle">
+                    A landline can be text-enabled without changing carrier. To move the number to us completely, choose porting after it is verified; it takes 5 to 10 business days and calls keep working throughout.
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/30 bg-success-soft/30 px-4 py-3">
+                <div>
+                  <p className="text-xs text-subtle">{phone.mode === 'own' ? 'Your own number' : `${phone.kind === 'toll_free' ? 'Toll-free' : 'Local'} number`} · {registered ? 'texts and calls' : 'calls now, texts once registered'}</p>
+                  <p className="font-mono text-lg font-semibold tabular-nums">{formatPhone(phone.number)}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <IconButton aria-label="Copy number" variant="outline" size="sm" onClick={() => copy(phone.number, 'Number copied')}>
+                    <Copy aria-hidden="true" />
+                  </IconButton>
+                  {phone.mode === 'own' && !phone.own.porting ? (
+                    <Button variant="secondary" size="sm" onClick={() => { setPhone({ own: { ...phone.own, porting: true } }); toast.success('Port request sent', { description: 'We will email the carrier form. Takes 5–10 business days.' }) }}>
+                      Move number to EZRA
+                    </Button>
+                  ) : null}
+                  <Button variant="ghost" size="sm" leftIcon={<Trash2 />} onClick={release}>
+                    Release
                   </Button>
-                ) : null}
-                <Button variant="ghost" size="sm" leftIcon={<Trash2 />} onClick={release}>
-                  Release
+                </div>
+              </div>
+              {phone.own.porting && phone.mode === 'own' ? <p className="text-xs text-warning">Port in progress: 5 to 10 business days. Nothing changes for guests meanwhile.</p> : null}
+              <p className="flex items-center gap-2 text-xs text-subtle">
+                <Circle className="size-2 fill-success text-success" aria-hidden="true" />
+                Replies from guests arrive in your Inbox, on the booking they belong to.
+              </p>
+              <div className="border-t border-line-subtle pt-4">
+                <TestSend kind="text" placeholder={tenant.contact.phone} from={formatPhone(phone.number)} />
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* ---------- 2. texting registration (US) ---------- */}
+      {meta.registration ? (
+        <Card id="registration" className="scroll-mt-24">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
+                Texting registration
+              </CardTitle>
+              <CardDescription>US carriers only deliver business texts from registered numbers (called A2P 10DLC). One form, reviewed in 1 to 3 business days.</CardDescription>
+            </div>
+            <Badge variant={reg.status === 'approved' ? 'success' : reg.status === 'pending' ? 'warning' : 'neutral'} size="sm" dot>
+              {reg.status === 'approved' ? 'Approved' : reg.status === 'pending' ? 'In review' : 'Not registered'}
+            </Badge>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            {/* where it is up to */}
+            <ol className="grid list-none grid-cols-3 gap-2 p-0" aria-label="Registration progress">
+              {[
+                { label: 'Submitted', done: reg.status !== 'not_started' },
+                { label: 'Carrier review', done: reg.status === 'approved', current: reg.status === 'pending' },
+                { label: 'Approved', done: reg.status === 'approved' },
+              ].map((stage) => (
+                <li key={stage.label} className="flex flex-col gap-1.5">
+                  <span className={cn('h-1.5 rounded-full', stage.done ? 'bg-success' : 'current' in stage && stage.current ? 'bg-warning' : 'bg-surface-sunken')} />
+                  <span className={cn('text-xs', stage.done ? 'font-medium text-foreground' : 'text-subtle')}>{stage.label}</span>
+                </li>
+              ))}
+            </ol>
+
+            {!active ? (
+              <p className="rounded-xl bg-surface-sunken/60 px-4 py-3 text-sm text-muted">Get your business number first, then register it here.</p>
+            ) : reg.status === 'not_started' ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Legal business name">
+                  {(control) => <Input {...control} value={reg.legalName} onChange={(e) => setPhone({ registration: { ...reg, legalName: e.target.value } })} />}
+                </Field>
+                <Field label="EIN (tax ID)" description="Nine digits, as on your IRS letter.">
+                  {(control) => <Input {...control} value={reg.taxId} placeholder="12-3456789" onChange={(e) => setPhone({ registration: { ...reg, taxId: e.target.value.replace(/[^\d-]/g, '').slice(0, 10) } })} />}
+                </Field>
+                <Field label="Website">
+                  {(control) => <Input {...control} value={reg.website} onChange={(e) => setPhone({ registration: { ...reg, website: e.target.value } })} />}
+                </Field>
+                <Field label="What you text" description="Filled in for booking messages. Carriers read this.">
+                  <Input value="Booking confirmations, reminders and service updates" disabled aria-label="Use case" />
+                </Field>
+                <Field label="Sample message" className="md:col-span-2">
+                  {(control) => <Textarea {...control} rows={2} value={reg.sample} onChange={(e) => setPhone({ registration: { ...reg, sample: e.target.value } })} />}
+                </Field>
+                <Button
+                  className="md:w-fit"
+                  leftIcon={<Send />}
+                  disabled={reg.legalName.trim().length < 2 || reg.taxId.replace(/\D/g, '').length !== 9}
+                  onClick={() => { setPhone({ registration: { ...reg, status: 'pending' } }); toast.success('Registration sent', { description: 'Carriers usually approve in 1 to 3 business days.' }) }}
+                >
+                  Submit registration
                 </Button>
               </div>
-            </div>
-            {phone.own.porting && phone.mode === 'own' ? <p className="text-xs text-warning">Port in progress: 5 to 10 business days. Nothing changes for guests meanwhile.</p> : null}
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Forward calls to" description="Calls to the business number ring this phone.">
-                {(control) => <Input {...control} type="tel" value={phone.forwardTo} onChange={(e) => setPhone({ forwardTo: e.target.value })} />}
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Calls ring from">
-                  {(control) => <Input {...control} type="time" value={phone.hours.open} onChange={(e) => setPhone({ hours: { ...phone.hours, open: e.target.value } })} />}
-                </Field>
-                <Field label="Until">
-                  {(control) => <Input {...control} type="time" value={phone.hours.close} onChange={(e) => setPhone({ hours: { ...phone.hours, close: e.target.value } })} />}
-                </Field>
+            ) : reg.status === 'pending' ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-muted">Until it is approved, texts go out from our shared number and calls work as normal.</p>
+                <Button variant="secondary" size="sm" leftIcon={<RefreshCw />} onClick={() => { setPhone({ registration: { ...reg, status: 'approved' } }); toast.success('Approved', { description: 'Texts now come from your number.' }) }}>
+                  Check status
+                </Button>
               </div>
-              <Field label="Voicemail greeting" description="Played outside those hours, or when nobody picks up." className="md:col-span-2">
-                {(control) => <Textarea {...control} rows={2} value={phone.voicemail} onChange={(e) => setPhone({ voicemail: e.target.value.slice(0, 400) })} />}
-              </Field>
-              {meta.senderId ? (
-                <Field label="Text sender name" description="Shown instead of the number on one-way texts. Up to 11 letters or numbers.">
-                  {(control) => <Input {...control} value={phone.senderId} onChange={(e) => setPhone({ senderId: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 11) })} />}
-                </Field>
-              ) : null}
-            </div>
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3">
-              <span>
-                <span className="block text-sm font-medium">Text back missed calls</span>
-                <span className="block text-xs text-subtle">&ldquo;Sorry we missed you, we are busy with guests. Book or ask here: {storefrontHost(settings, tenant.slug)}&rdquo;</span>
-              </span>
-              <Switch checked={phone.missedCallText} onCheckedChange={(missedCallText) => setPhone({ missedCallText })} aria-label="Text back missed calls" />
-            </label>
-            <p className="flex items-center gap-2 text-xs text-subtle">
-              <Circle className="size-2 fill-success text-success" aria-hidden="true" />
-              Replies from guests arrive in your Inbox, on the booking they belong to.
-            </p>
+            ) : (
+              <p className="text-sm text-success">Approved for {reg.legalName}. Texts go out from {formatPhone(phone.number)}.</p>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
 
-            {meta.registration ? (
-              <div className="rounded-xl border border-line p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold">US texting registration</p>
-                    <p className="text-xs text-muted">US carriers only deliver business texts from registered numbers (called A2P 10DLC). One form, reviewed in 1 to 3 business days.</p>
-                  </div>
-                  <Badge variant={reg.status === 'approved' ? 'success' : reg.status === 'pending' ? 'warning' : 'neutral'} size="sm" dot>
-                    {reg.status === 'approved' ? 'Approved' : reg.status === 'pending' ? 'In review' : 'Not registered'}
-                  </Badge>
+      {/* ---------- 3. calls and voicemail ---------- */}
+      <Card id="calls" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <PhoneForwarded className="size-4 text-primary" aria-hidden="true" />
+            Calls and voicemail
+          </CardTitle>
+          <CardDescription>Where calls ring, when, and what callers hear when nobody can pick up.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {!active ? (
+            <p className="rounded-xl bg-surface-sunken/60 px-4 py-3 text-sm text-muted">These open up once you have a business number.</p>
+          ) : (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Forward calls to" description="Calls to the business number ring this phone.">
+                  {(control) => <Input {...control} type="tel" value={phone.forwardTo} onChange={(e) => setPhone({ forwardTo: e.target.value })} />}
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Calls ring from">
+                    {(control) => <Input {...control} type="time" value={phone.hours.open} onChange={(e) => setPhone({ hours: { ...phone.hours, open: e.target.value } })} />}
+                  </Field>
+                  <Field label="Until">
+                    {(control) => <Input {...control} type="time" value={phone.hours.close} onChange={(e) => setPhone({ hours: { ...phone.hours, close: e.target.value } })} />}
+                  </Field>
                 </div>
-                {reg.status === 'not_started' ? (
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    <Field label="Legal business name">
-                      {(control) => <Input {...control} value={reg.legalName} onChange={(e) => setPhone({ registration: { ...reg, legalName: e.target.value } })} />}
-                    </Field>
-                    <Field label="EIN (tax ID)" description="Nine digits, as on your IRS letter.">
-                      {(control) => <Input {...control} value={reg.taxId} placeholder="12-3456789" onChange={(e) => setPhone({ registration: { ...reg, taxId: e.target.value.replace(/[^\d-]/g, '').slice(0, 10) } })} />}
-                    </Field>
-                    <Field label="Website">
-                      {(control) => <Input {...control} value={reg.website} onChange={(e) => setPhone({ registration: { ...reg, website: e.target.value } })} />}
-                    </Field>
-                    <Field label="What you text" description="Filled in for booking messages. Carriers read this.">
-                      <Input value="Booking confirmations, reminders and service updates" disabled aria-label="Use case" />
-                    </Field>
-                    <Field label="Sample message" className="md:col-span-2">
-                      {(control) => <Textarea {...control} rows={2} value={reg.sample} onChange={(e) => setPhone({ registration: { ...reg, sample: e.target.value } })} />}
-                    </Field>
-                    <Button
-                      className="md:w-fit"
-                      leftIcon={<Send />}
-                      disabled={reg.legalName.trim().length < 2 || reg.taxId.replace(/\D/g, '').length !== 9}
-                      onClick={() => { setPhone({ registration: { ...reg, status: 'pending' } }); toast.success('Registration sent', { description: 'Carriers usually approve in 1 to 3 business days.' }) }}
-                    >
-                      Submit registration
-                    </Button>
-                  </div>
-                ) : reg.status === 'pending' ? (
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <p className="text-xs text-muted">Until approved, texts go out from our shared number and calls work as normal.</p>
-                    <Button variant="secondary" size="sm" leftIcon={<RefreshCw />} onClick={() => { setPhone({ registration: { ...reg, status: 'approved' } }); toast.success('Approved', { description: 'Texts now come from your number.' }) }}>
-                      Check status
-                    </Button>
-                  </div>
-                ) : (
-                  <p className="mt-3 text-xs text-success">Approved for {reg.legalName}. Texts go out from {formatPhone(phone.number)}.</p>
-                )}
+                <Field label="Voicemail greeting" description="Played outside those hours, or when nobody picks up." className="md:col-span-2">
+                  {(control) => <Textarea {...control} rows={2} value={phone.voicemail} onChange={(e) => setPhone({ voicemail: e.target.value.slice(0, 400) })} />}
+                </Field>
+                {meta.senderId ? (
+                  <Field label="Text sender name" description="Shown instead of the number on one-way texts. Up to 11 letters or numbers.">
+                    {(control) => <Input {...control} value={phone.senderId} onChange={(e) => setPhone({ senderId: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 11) })} />}
+                  </Field>
+                ) : null}
               </div>
-            ) : null}
-
-            <div className="border-t border-line-subtle pt-4">
-              <TestSend kind="text" placeholder={tenant.contact.phone} from={formatPhone(phone.number)} />
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3">
+                <span>
+                  <span className="block text-sm font-medium">Text back missed calls</span>
+                  <span className="block text-xs text-subtle">&ldquo;Sorry we missed you, we are busy with guests. Book or ask here: {storefrontHost(settings, tenant.slug)}&rdquo;</span>
+                </span>
+                <Switch checked={phone.missedCallText} onCheckedChange={(missedCallText) => setPhone({ missedCallText })} aria-label="Text back missed calls" />
+              </label>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

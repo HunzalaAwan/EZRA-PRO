@@ -1,14 +1,6 @@
-import type { Metadata } from 'next'
-import { requireWorkspaceRoute } from '@/lib/workspace'
+import { redirect } from 'next/navigation'
 
-import { ChannelsSettingsClient } from '@/components/dashboard/settings/channels-settings-client'
-
-export const metadata: Metadata = {
-  title: 'Domains & numbers',
-  description: 'Send email from your own domain, put the storefront on your own web address, and text and take calls on a business number.',
-}
-
-export default async function ChannelsSettingsPage() {
-  const { tenant } = await requireWorkspaceRoute('/dashboard/settings')
-  return <ChannelsSettingsClient tenant={tenant} />
+/** Domains & numbers became two pages: Domains & email, and Phone number. Old links land on the first. */
+export default function ChannelsSettingsPage() {
+  redirect('/dashboard/settings/domains')
 }

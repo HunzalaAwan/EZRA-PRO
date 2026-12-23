@@ -956,7 +956,7 @@ function StorefrontFrame({
   )
 }
 
-/** The storefront's web address, read from Settings → Domains & numbers. */
+/** The storefront's web address, read from Settings → Domains & email. */
 function StorefrontDomainCard({ tenant }: { tenant: Parameters<typeof useChannels>[0] }) {
   const { settings } = useChannels(tenant)
   const site = settings.storefront
@@ -972,7 +972,7 @@ function StorefrontDomainCard({ tenant }: { tenant: Parameters<typeof useChannel
         </div>
         <CardToolbar>
           <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/settings/channels#storefront">{site.status === 'none' ? 'Connect a domain' : 'Manage'}</Link>
+            <Link href="/dashboard/settings/domains#storefront">{site.status === 'none' ? 'Connect a domain' : 'Manage'}</Link>
           </Button>
         </CardToolbar>
       </CardHeader>
@@ -992,7 +992,7 @@ function StorefrontDomainCard({ tenant }: { tenant: Parameters<typeof useChannel
             <Badge variant="neutral" size="sm">Free address</Badge>
           )}
         </p>
-        <p className="text-xs text-subtle">Set it up once in Settings, Domains & numbers. Emails and texts use the same address.</p>
+        <p className="text-xs text-subtle">Set it up once in Settings, Domains & email. Emails and texts use the same address.</p>
       </CardContent>
     </Card>
   )

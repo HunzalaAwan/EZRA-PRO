@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { motion } from 'motion/react'
 import {
+  Bell,
   Building2,
   Bus,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
   Globe,
   MapPin,
   MessagesSquare,
+  Phone,
   Plug,
   ReceiptText,
   TicketCheck,
@@ -76,10 +78,22 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     icon: MessagesSquare,
   },
   {
-    href: '/dashboard/settings/channels',
-    label: 'Domains & numbers',
-    description: 'Email domain, storefront domain, texting number',
+    href: '/dashboard/settings/domains',
+    label: 'Domains & email',
+    description: 'Your web address and the address emails come from',
     icon: Globe,
+  },
+  {
+    href: '/dashboard/settings/phone',
+    label: 'Phone number',
+    description: 'Business number, texting registration and calls',
+    icon: Phone,
+  },
+  {
+    href: '/dashboard/settings/notifications',
+    label: 'Notifications',
+    description: 'Email, text, push and the bell, for each event',
+    icon: Bell,
   },
   {
     href: '/dashboard/settings/booking',

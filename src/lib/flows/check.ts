@@ -35,7 +35,7 @@ import type { ActionStep, Condition, EmailStep, Flow, FlowIssue, FlowStep, SmsSt
 export interface CheckContext {
   audiences: { id: string; name: string }[]
   activities: { slug: string; name: string }[]
-  /** The business's own texting number is set up in Settings → Domains & numbers. Without it texts still go, from the shared number. */
+  /** The business's own texting number is set up in Settings → Phone number. Without it texts still go, from the shared number. */
   hasSmsNumber: boolean
   /** Marketing is paused in Marketing settings. */
   marketingPaused: boolean
@@ -503,7 +503,7 @@ export function checkFlow(flow: Flow, ctx: Partial<CheckContext> = {}): FlowIssu
       code: 'sms-number',
       // Never a blocker: until the business's own number is approved, texts go from the shared one.
       severity: 'tip',
-      text: 'Texts go from EZRA’s shared number until your own texting number is set up in Settings → Domains & numbers.',
+      text: 'Texts go from EZRA’s shared number until your own texting number is set up in Settings → Phone number.',
     })
   }
 

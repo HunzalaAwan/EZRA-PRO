@@ -236,10 +236,15 @@ export function NotificationsMenu({ items, now: NOW, className }: NotificationsM
           />
         )}
 
-        <div className="border-t border-line-subtle px-3 py-2">
-          <Button asChild size="xs" variant="ghost" fullWidth>
+        <div className="flex items-center gap-1 border-t border-line-subtle px-3 py-2">
+          <Button asChild size="xs" variant="ghost" className="flex-1">
             <Link href="/dashboard" onClick={() => setOpen(false)}>
               View all activity
+            </Link>
+          </Button>
+          <Button asChild size="xs" variant="ghost" className="flex-1">
+            <Link href="/dashboard/settings/notifications" onClick={() => setOpen(false)}>
+              Notification settings
             </Link>
           </Button>
         </div>

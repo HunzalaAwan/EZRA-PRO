@@ -506,7 +506,7 @@ export interface MarketingSettings {
   paused: boolean
   /**
    * Kept for businesses that set it here before. The sender now lives in
-   * Settings → Domains & numbers; read it with marketingSender().
+   * Settings → Domains & email; read it with marketingSender().
    */
   senderName: string
   /** As senderName. */
@@ -538,7 +538,7 @@ export function defaultSettings(business: string, email: string): MarketingSetti
 }
 
 /**
- * Who marketing comes from. One place: Domains & numbers. A name or reply-to
+ * Who marketing comes from. One place: Domains & email. A name or reply-to
  * typed on the old marketing Settings card still counts while Domains &
  * numbers is left on the business's defaults, so nothing changes under anyone.
  */

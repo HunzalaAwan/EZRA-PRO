@@ -26,7 +26,7 @@ import type { Tenant } from '@/types'
    The rules every marketing email and text follows: one switch to pause it
    all, quiet hours, how often a guest can hear from you, and the footer and
    consent wording the law asks for. Who it comes from is set once, in
-   Domains & numbers, and shown here.
+   Domains & email, and shown here.
    ========================================================================== */
 
 function Row({ title, text, checked, onChange, children }: { title: string; text: string; checked: boolean; onChange: (value: boolean) => void; children?: React.ReactNode }) {
@@ -69,7 +69,7 @@ export function MarketingSettingsClient({ tenant: tenantRecord, nowIso }: { tena
   const address = fromAddress(channels.settings, tenant.slug)
   const host = storefrontHost(channels.settings, tenant.slug)
 
-  // A sender typed on this page before it moved: carry it over, or let Domains & numbers win.
+  // A sender typed on this page before it moved: carry it over, or let Domains & email win.
   const keepLegacy = () => {
     channels.save((current) => ({
       ...current,
@@ -79,11 +79,11 @@ export function MarketingSettingsClient({ tenant: tenantRecord, nowIso }: { tena
         replyTo: sender.legacy.replyTo ? s.replyTo : current.email.replyTo,
       },
     }))
-    toast.success('Sender saved in Domains & numbers', { description: 'Booking messages and marketing now come from the same name.' })
+    toast.success('Sender saved in Domains & email', { description: 'Booking messages and marketing now come from the same name.' })
   }
   const dropLegacy = () => {
     set({ senderName: defaults.name, replyTo: defaults.email })
-    toast('Marketing now uses the sender from Domains & numbers')
+    toast('Marketing now uses the sender from Domains & email')
   }
 
   // Resuming with campaigns that waited: ask whether they go now or back to drafts, rather than send them unseen.
@@ -149,7 +149,7 @@ export function MarketingSettingsClient({ tenant: tenantRecord, nowIso }: { tena
             <CardDescription>The same sender as your booking messages, so guests always know it is you.</CardDescription>
           </div>
           <Button asChild variant="secondary" size="sm" rightIcon={<ArrowRight />}>
-            <Link href="/dashboard/settings/channels#email">Change in Domains &amp; numbers</Link>
+            <Link href="/dashboard/settings/domains#email">Change in Domains &amp; email</Link>
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -303,7 +303,7 @@ export function MarketingSettingsClient({ tenant: tenantRecord, nowIso }: { tena
           <DialogBody>
             <p className="pb-2 text-sm text-muted">
               Your campaigns, audiences, sign-up forms and saved email templates stay as they are.
-              {legacy ? ` The sender typed here before is dropped; marketing comes from ${channels.settings.email.senderName}, as set in Domains & numbers.` : ''}
+              {legacy ? ` The sender typed here before is dropped; marketing comes from ${channels.settings.email.senderName}, as set in Domains & email.` : ''}
               {s.paused ? ' Marketing stays paused until you switch it back on.' : ''}
             </p>
           </DialogBody>

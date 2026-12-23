@@ -49,7 +49,8 @@ const NAV_LABEL_BY_HREF: Record<string, string> = Object.fromEntries(
 NAV_LABEL_BY_HREF['/dashboard/settings/forms'] = 'Forms'
 
 const EXTRA_SEGMENT_LABEL: Record<string, string> = {
-  channels: 'Domains & numbers',
+  domains: 'Domains & email',
+  phone: 'Phone number',
   automations: 'Automations',
   campaigns: 'Campaigns',
   audiences: 'Audiences',
