@@ -13,11 +13,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toaster'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
-import { VERTICALS } from '@/lib/data/verticals'
 import { submitLead } from '@/lib/leads'
 import { EASE_OUT_EXPO, TRANSITION_DEFAULT, TRANSITION_NONE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { VOLUME_OPTIONS } from '../contact/contact-form'
+import { RUN_OPTIONS, VOLUME_OPTIONS } from '../contact/contact-form'
 
 /* ==========================================================================
    /demo — the request form.
@@ -323,9 +322,9 @@ export function DemoForm({ className }: { className?: string }) {
                         <SelectValue placeholder="Choose a category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {VERTICALS.map((vertical) => (
-                          <SelectItem key={vertical.key} value={vertical.key} description={vertical.sampleActivities.slice(0, 2).join(' · ')}>
-                            {vertical.label}
+                        {RUN_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -340,7 +339,7 @@ export function DemoForm({ className }: { className?: string }) {
                       </SelectTrigger>
                       <SelectContent>
                         {VOLUME_OPTIONS.map((option) => (
-                          <SelectItem key={option.value} value={option.value} description={option.hint}>
+                          <SelectItem key={option.value} value={option.value}>
                             {option.label}
                           </SelectItem>
                         ))}

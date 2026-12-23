@@ -71,10 +71,18 @@ const EMPTY_VALUES: Record<FieldName, string> = {
    ========================================================================== */
 
 export const VOLUME_OPTIONS = [
-  { value: 'under-50', label: 'Under 50 bookings a month', hint: 'Just getting online' },
-  { value: '50-250', label: '50 – 250 bookings a month', hint: 'A busy single location' },
-  { value: '250-1000', label: '250 – 1,000 bookings a month', hint: 'Multi-vessel or multi-site' },
-  { value: 'over-1000', label: 'More than 1,000 a month', hint: 'Groups, resorts, marketplaces' },
+  { value: 'under-50', label: 'Under 50 bookings a month' },
+  { value: '50-250', label: '50 – 250 bookings a month' },
+  { value: '250-1000', label: '250 – 1,000 bookings a month' },
+  { value: 'over-1000', label: 'More than 1,000 a month' },
+]
+
+/** What do you run? The site's business types, then the ones without a page of their own. */
+export const RUN_OPTIONS = [
+  ...VERTICALS.map((vertical) => ({ value: vertical.key as string, label: vertical.label })),
+  { value: 'studios', label: 'Studios' },
+  { value: 'crafts', label: 'Crafts & Workshops' },
+  { value: 'other', label: 'Other' },
 ]
 
 /** Deep-link topics used by the CTAs elsewhere on the site. */
@@ -341,13 +349,9 @@ export function ContactForm({ topic, className }: ContactFormProps) {
                         <SelectValue placeholder="Choose a category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {VERTICALS.map((vertical) => (
-                          <SelectItem
-                            key={vertical.key}
-                            value={vertical.key}
-                            description={vertical.sampleActivities.slice(0, 2).join(' · ')}
-                          >
-                            {vertical.label}
+                        {RUN_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -374,7 +378,6 @@ export function ContactForm({ topic, className }: ContactFormProps) {
                           <SelectItem
                             key={option.value}
                             value={option.value}
-                            description={option.hint}
                           >
                             {option.label}
                           </SelectItem>
