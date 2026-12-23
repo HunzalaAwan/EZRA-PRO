@@ -11,12 +11,12 @@ import { ContactForm } from './contact-form'
 export const metadata: Metadata = {
   title: 'Contact',
   description:
-    'Book a twenty-minute demo with someone who has moved operators onto EZRA Pro, or reach sales and support directly. A person replies, seven days a week.',
+    'Questions about EZRA Pro, pricing or moving over from another system. Reach sales and support directly; a person replies, seven days a week.',
   alternates: { canonical: '/contact' },
   openGraph: {
     url: '/contact',
-    title: 'Talk to EZRA Pro',
-    description: 'Twenty minutes, your real numbers, an honest answer about whether we fit.',
+    title: 'Contact EZRA Pro',
+    description: 'Ask us anything about EZRA Pro. A person replies.',
   },
 }
 
@@ -59,8 +59,8 @@ const OFFICES = ['Honolulu', 'Lisbon', 'Auckland']
 
 const HEADLINES: Record<string, { title: string; lede: string }> = {
   default: {
-    title: 'Twenty minutes, your numbers, an honest answer.',
-    lede: 'No discovery questionnaire and no slide deck. Tell us what you run and roughly how much of it, and we will show you your own season inside EZRA Pro, including the parts where we are not the right answer.',
+    title: 'Ask us anything.',
+    lede: 'Pricing, moving over from another system, how something works, or whether we are the right fit. Send a message and a person on the team replies.',
   },
   careers: {
     title: 'Tell us what you would do here.',
@@ -103,6 +103,14 @@ export default async function ContactPage({
             <Reveal as="p" delay={0.08} distance={12} className="mx-auto mt-6 max-w-2xl text-[1.125rem] leading-[1.45] text-pretty text-muted sm:text-[1.25rem]">
               {copy.lede}
             </Reveal>
+            {resolvedTopic === 'careers' ? null : (
+              <Reveal as="p" delay={0.12} distance={10} className="mt-5 text-[0.9375rem] text-muted">
+                Looking for a walkthrough of the product?{' '}
+                <Link href="/demo" className="font-medium text-foreground underline decoration-line-strong underline-offset-4 hover:decoration-current">
+                  Get a demo
+                </Link>
+              </Reveal>
+            )}
           </div>
         </div>
       </section>

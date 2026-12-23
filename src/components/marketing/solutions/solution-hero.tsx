@@ -17,7 +17,6 @@ import {
   Landmark,
   ListOrdered,
   Percent,
-  Play,
   Repeat2,
   Scale,
   Ship,
@@ -270,13 +269,16 @@ export function SolutionHero({ vertical, content, headline, body, points }: Solu
             {body}
           </motion.p>
 
-          <motion.div {...enter(0.16)} className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild variant="ink" size="xl" className="rounded-[10px] px-7" rightIcon={<ArrowRight aria-hidden="true" />}>
-              <Link href="/signup">Start free</Link>
-            </Button>
-            <Button asChild variant="secondary" size="xl" className="rounded-[10px] px-7" leftIcon={<Play aria-hidden="true" />}>
-              <Link href="/dashboard">See it running</Link>
-            </Button>
+          <motion.div {...enter(0.16)} className="mt-9 flex flex-col items-center gap-3">
+              <Button asChild variant="ink" size="xl" className="rounded-[10px] px-8" rightIcon={<ArrowRight aria-hidden="true" />}>
+                <Link href="/demo">Get a demo</Link>
+              </Button>
+              <Link
+                href="/signup"
+                className="rounded text-[0.9375rem] text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-200 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                or start free, no card needed
+              </Link>
           </motion.div>
 
           {/* four things it does for this trade, said the way the operator would */}

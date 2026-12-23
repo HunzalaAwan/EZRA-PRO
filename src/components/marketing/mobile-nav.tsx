@@ -224,8 +224,8 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
 
         <SheetFooter className="flex-col gap-3 border-line-subtle bg-background/90 px-5 py-5 sm:flex-col">
           <Button asChild variant="primary" size="lg" fullWidth rightIcon={<ArrowRight />}>
-            <Link href="/signup" onClick={close}>
-              Start free
+            <Link href="/demo" onClick={close}>
+              Get a demo
             </Link>
           </Button>
           <Button asChild variant="secondary" size="lg" fullWidth>

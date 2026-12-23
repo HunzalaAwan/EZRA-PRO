@@ -21,6 +21,7 @@ import { toast } from '@/components/ui/toaster'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
 import { VERTICALS } from '@/lib/data/verticals'
 import { EASE_OUT_EXPO, TRANSITION_DEFAULT, TRANSITION_NONE } from '@/lib/motion'
+import { submitLead } from '@/lib/leads'
 import { cn } from '@/lib/utils'
 
 /* ==========================================================================
@@ -69,7 +70,7 @@ const EMPTY_VALUES: Record<FieldName, string> = {
    OPTIONS
    ========================================================================== */
 
-const VOLUME_OPTIONS = [
+export const VOLUME_OPTIONS = [
   { value: 'under-50', label: 'Under 50 bookings a month', hint: 'Just getting online' },
   { value: '50-250', label: '50 – 250 bookings a month', hint: 'A busy single location' },
   { value: '250-1000', label: '250 – 1,000 bookings a month', hint: 'Multi-vessel or multi-site' },
@@ -148,9 +149,9 @@ export function ContactForm({ topic, className }: ContactFormProps) {
     }
 
     setStatus('submitting')
-    await new Promise((resolve) => setTimeout(resolve, 850))
+    await submitLead(hiring ? 'careers' : 'contact', { ...values, topic })
     setStatus('success')
-    toast.success(hiring ? 'Note received' : 'Demo request received', {
+    toast.success(hiring ? 'Note received' : 'Message received', {
       description: hiring
         ? 'Someone on the team will read it and reply within a week.'
         : 'Someone from the team will reply within one business day.',
@@ -199,7 +200,7 @@ export function ContactForm({ topic, className }: ContactFormProps) {
               <h3 className="mt-6 font-display text-[1.5rem] leading-[1.2] font-medium tracking-[-0.02em] text-foreground">
                 {hiring
                   ? `Thanks, ${values.name.split(' ')[0] || 'there'} — we have your note.`
-                  : `Thanks, ${values.name.split(' ')[0] || 'there'} — that is booked in.`}
+                  : `Thanks, ${values.name.split(' ')[0] || 'there'} — we have your message.`}
               </h3>
               <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted">
                 {hiring ? (
@@ -211,8 +212,7 @@ export function ContactForm({ topic, className }: ContactFormProps) {
                   </>
                 ) : (
                   <>
-                    Your request is with the team. Someone who has actually migrated operators
-                    onto EZRA Pro will reply to{' '}
+                    Your message is with the team. Someone will reply to{' '}
                     <span className="font-medium text-foreground">{values.email}</span> within one
                     business day, usually a lot sooner.
                   </>
@@ -228,9 +228,9 @@ export function ContactForm({ topic, className }: ContactFormProps) {
                     'A day with the team, and a decision within a week of it. Both ways.',
                   ]
                 : [
-                    'We read your volume and vertical before we call — no discovery questionnaire.',
-                    'Twenty minutes on a screen share, with your own numbers in the dashboard.',
-                    'You leave with a migration date, or an honest "not yet". Both are fine.',
+                    'A person on the team reads your message, not a bot.',
+                    'You get a straight answer by email within one business day.',
+                    'Want to see the product too? Ask for a demo and we will set a time.',
                   ]
               ).map((line, index) => (
                 <li key={line} className="flex items-start gap-3 text-sm leading-relaxed text-muted">
@@ -250,10 +250,10 @@ export function ContactForm({ topic, className }: ContactFormProps) {
                 className="rounded-[10px]"
                 rightIcon={<ArrowRight aria-hidden="true" />}
               >
-                {hiring ? <Link href="/careers">Back to open roles</Link> : <Link href="/signup">Start free while you wait</Link>}
+                {hiring ? <Link href="/careers">Back to open roles</Link> : <Link href="/demo">Get a demo</Link>}
               </Button>
               <Button type="button" size="md" variant="ghost" onClick={reset}>
-                {hiring ? 'Send another note' : 'Send another request'}
+                {hiring ? 'Send another note' : 'Send another message'}
               </Button>
             </div>
           </motion.div>
@@ -276,10 +276,10 @@ export function ContactForm({ topic, className }: ContactFormProps) {
               </span>
               <div>
                 <h2 className="font-display text-[1.125rem] font-medium text-foreground">
-                  {hiring ? 'Apply for a role' : 'Book a 20-minute demo'}
+                  {hiring ? 'Apply for a role' : 'Send us a message'}
                 </h2>
                 <p className="text-sm text-muted">
-                  {hiring ? 'A short note and a link to your work.' : 'No slide deck. Your numbers, in the product.'}
+                  {hiring ? 'A short note and a link to your work.' : 'We reply within one business day.'}
                 </p>
               </div>
             </div>
@@ -423,13 +423,13 @@ export function ContactForm({ topic, className }: ContactFormProps) {
               rightIcon={<Send aria-hidden="true" />}
               className="mt-7"
             >
-              {status === 'submitting' ? 'Sending…' : hiring ? 'Send my note' : 'Request my demo'}
+              {status === 'submitting' ? 'Sending…' : hiring ? 'Send my note' : 'Send message'}
             </Button>
 
             <p className="mt-4 text-center text-xs leading-relaxed text-subtle">
               {hiring
                 ? 'A person reads every note and replies within a week. Nothing is shared outside the team.'
-                : 'We reply to every request within one business day. No sequence of seven emails, and nothing is shared with anyone.'}
+                : 'We reply to every message within one business day, and nothing is shared with anyone.'}
             </p>
           </motion.form>
         )}

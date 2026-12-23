@@ -21,10 +21,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       Boolean(href) && href!.startsWith('/') && !href!.startsWith('/compare') && !href!.startsWith('/booking-software'),
   )
 
-  const general = [...new Set(['/', '/pricing', ...navPaths])].map((path) => ({
+  const general = [...new Set(['/', '/demo', '/pricing', ...navPaths])].map((path) => ({
     url: url(path),
     changeFrequency: 'monthly' as const,
-    priority: path === '/' ? 1 : path === '/pricing' ? 0.9 : 0.7,
+    priority: path === '/' ? 1 : path === '/demo' || path === '/pricing' ? 0.9 : 0.7,
   }))
 
   const compare = [

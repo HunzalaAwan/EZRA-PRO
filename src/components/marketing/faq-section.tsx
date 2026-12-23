@@ -190,7 +190,7 @@ export function FaqSection({ id = 'faq', className }: FaqSectionProps) {
 
           <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
             <Button asChild size="sm" variant="primary" rightIcon={<ArrowRight className="size-3.5" />}>
-              <Link href="/contact">Book 15-min demo</Link>
+              <Link href="/demo">Book 20-min demo</Link>
             </Button>
             <Button asChild size="sm" variant="secondary" leftIcon={<Mail className="size-3.5" />}>
               <a href={`mailto:${SITE.supportEmail}`}>Email team</a>

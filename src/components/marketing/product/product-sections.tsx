@@ -13,7 +13,6 @@ import {
   CreditCard,
   FileCheck2,
   Globe,
-  Play,
   RefreshCw,
   Repeat2,
   Share2,
@@ -161,17 +160,20 @@ export function ProductHero({ content, children }: { content: ProductContent; ch
               {content.body}
             </motion.p>
 
-            <motion.div {...enter(0.18)} className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild variant="ink" size="xl" className="rounded-[10px] px-7" rightIcon={<ArrowRight aria-hidden="true" />}>
-                <Link href="/signup">Start free</Link>
+            <motion.div {...enter(0.18)} className="mt-8 flex flex-col items-start gap-3">
+              <Button asChild variant="ink" size="xl" className="rounded-[10px] px-8" rightIcon={<ArrowRight aria-hidden="true" />}>
+                <Link href="/demo">Get a demo</Link>
               </Button>
-              <Button asChild variant="secondary" size="xl" className="rounded-[10px] px-7" leftIcon={<Play aria-hidden="true" />}>
-                <Link href="/dashboard">See it running</Link>
-              </Button>
+              <Link
+                href="/signup"
+                className="rounded text-[0.9375rem] text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-200 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                or start free, no card needed
+              </Link>
             </motion.div>
 
             <motion.p {...enter(0.24)} className="mt-5 text-[0.875rem] text-subtle">
-              <span className="font-medium text-foreground tabular-nums">{content.proofStat}</span> {content.proofLabel} · No card to start
+              <span className="font-medium text-foreground tabular-nums">{content.proofStat}</span> {content.proofLabel}
             </motion.p>
 
             <motion.div {...enter(0.3)}>

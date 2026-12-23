@@ -474,7 +474,7 @@ export function SiteHeader({ className }: SiteHeaderProps) {
                 className="hidden rounded-[10px] px-5 lg:inline-flex"
                 rightIcon={<ArrowRight />}
               >
-                <Link href="/signup">Start free</Link>
+                <Link href="/demo">Get a demo</Link>
               </Button>
               <IconButton
                 type="button"

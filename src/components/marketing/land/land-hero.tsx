@@ -12,7 +12,6 @@ import {
   ListOrdered,
   MessageSquareText,
   Package,
-  Play,
   Repeat2,
   ShoppingCart,
   Ticket,
@@ -308,17 +307,20 @@ export function LandHero() {
             and venues. One inventory behind your website, the marketplaces and the phone.
           </motion.p>
 
-          <motion.div {...enter(0.16)} className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild variant="ink" size="xl" className="rounded-[10px] px-7" rightIcon={<ArrowRight aria-hidden="true" />}>
-              <Link href="/signup">Start free</Link>
+          <motion.div {...enter(0.16)} className="mt-9 flex flex-col items-center gap-3">
+            <Button asChild variant="ink" size="xl" className="rounded-[10px] px-8" rightIcon={<ArrowRight aria-hidden="true" />}>
+              <Link href="/demo">Get a demo</Link>
             </Button>
-            <Button asChild variant="secondary" size="xl" className="rounded-[10px] px-7" leftIcon={<Play aria-hidden="true" />}>
-              <Link href="/dashboard">See it running</Link>
-            </Button>
+            <Link
+              href="/signup"
+              className="rounded text-[0.9375rem] text-muted underline decoration-line-strong underline-offset-4 transition-colors duration-200 hover:text-foreground hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              or start free, no card needed
+            </Link>
           </motion.div>
 
           <motion.p {...enter(0.22)} className="mt-5 text-[0.875rem] text-subtle">
-            No card to start · Free migration from your current platform · Live in a weekend
+            Free migration from your current platform · Live in a weekend
           </motion.p>
         </div>
 
