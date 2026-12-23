@@ -91,7 +91,6 @@ export const MARKETING_NAV: NavGroup[] = [
     ],
   },
   { label: 'Pricing', href: '/pricing' },
-  { label: 'Compare', href: '/compare' },
 ]
 
 export const FOOTER_NAV: { heading: string; links: NavLink[] }[] = [

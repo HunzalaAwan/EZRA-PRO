@@ -232,8 +232,9 @@ export function DemoForm({ className }: { className?: string }) {
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.99 }}
             transition={enter}
             aria-labelledby="demo-form-title"
-            className="rounded-[1.5rem] bg-surface p-6 shadow-[var(--shadow-md)] ring-1 ring-black/[0.05] sm:p-8"
+            className="relative overflow-hidden rounded-[1.75rem] bg-surface p-6 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.25),var(--shadow-sm)] ring-1 ring-black/[0.05] sm:p-9"
           >
+            <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--primary),var(--color-cal-lavender),var(--color-cal-sky))]" />
             <div className="flex items-center gap-3">
               <span className="inline-flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
                 <CalendarCheck className="size-5" aria-hidden="true" />
@@ -242,7 +243,7 @@ export function DemoForm({ className }: { className?: string }) {
                 <h2 id="demo-form-title" className="font-display text-[1.125rem] font-medium text-foreground">
                   Get a 20-minute demo
                 </h2>
-                <p className="text-sm text-muted">Tell us about your business and we will set a time.</p>
+                <p className="text-sm text-muted">Takes about a minute. We will email you times.</p>
               </div>
             </div>
 
