@@ -2,14 +2,12 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Minus, Plus, ShieldCheck, Undo2, Users } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, HandCoins, Minus, Plus, ShieldCheck, Users } from 'lucide-react'
 
 import { sendToGuests } from '@/components/dashboard/bookings/message-composer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
-import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
 import { useBookingLedger } from '@/hooks/use-booking-ledger'
@@ -20,16 +18,16 @@ import { applyPricingOverride } from '@/lib/activity-overrides'
 import { changeBooking, type RepricedTickets } from '@/lib/booking-ledger'
 import { changesOf } from '@/lib/booking-policy'
 import { priceBooking, unitPrice, type PriceContext } from '@/lib/price-engine'
-import { cn, currencySymbol, formatCurrency, formatDateLong, formatTime } from '@/lib/utils'
+import { cn, formatCurrency, formatDateLong, formatTime } from '@/lib/utils'
 import type { Activity, Booking } from '@/types'
 
 /* ==========================================================================
    RESCHEDULE
    Left: the business's activities, the booked one marked. Right: the same
-   steps a guest sees (day, time, who is coming), then the price for this
-   booking on that day, which the team can keep, match to what the guest
-   paid, or set by hand. What the guest already paid counts toward the new
-   total: a cheaper move is refunded, a dearer one leaves a balance to pay.
+   steps a guest sees (day, time, who is coming), priced at the new day's
+   price. What the guest already paid counts toward the new total: a cheaper
+   move is refunded, and a dearer one leaves a balance, which the team can
+   waive so the guest pays nothing more.
    ========================================================================== */
 
 export interface RescheduleSlot {
@@ -41,7 +39,6 @@ export interface RescheduleSlot {
   priceMultiplier?: number
 }
 
-type PriceMode = RepricedTickets['mode']
 const STRIP = 5
 const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short' })
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
@@ -52,30 +49,6 @@ function addDays(key: string, days: number): string {
   const date = dateOf(key)
   date.setDate(date.getDate() + days)
   return keyOf(date)
-}
-
-/** A money box typed in whole units and cents, kept as minor units. Holds its own text while typing. */
-function MoneyInput({ value, onValueChange, symbol, label }: { value: number; onValueChange: (minor: number) => void; symbol: string; label: string }) {
-  const [text, setText] = React.useState(() => String(value / 100))
-  React.useEffect(() => {
-    setText((current) => (Math.round((Number(current) || 0) * 100) === value ? current : String(value / 100)))
-  }, [value])
-  return (
-    <Input
-      aria-label={label}
-      size="sm"
-      type="text"
-      inputMode="decimal"
-      className="w-28"
-      leftIcon={<span className="text-xs text-subtle">{symbol}</span>}
-      value={text}
-      onChange={(event) => {
-        const next = event.target.value.replace(/[^\d.]/g, '')
-        setText(next)
-        onValueChange(Math.max(0, Math.round((Number(next) || 0) * 100)))
-      }}
-    />
-  )
 }
 
 export function RescheduleClient({
@@ -118,13 +91,9 @@ export function RescheduleClient({
   const bookedTickets = booking.lineItems.filter((item) => item.kind === 'ticket')
   const paidTicketsTotal = change?.repriced?.tickets ?? bookedTickets.reduce((sum, item) => sum + item.total, 0)
   const currentTotal = change?.repriced?.total ?? booking.total
-  const otherCharges = currentTotal - paidTicketsTotal
+  // An earlier waiver isn't carried into the next move: the team decides again.
+  const otherCharges = currentTotal + (change?.repriced?.waived ?? 0) - paidTicketsTotal
   const paid = booking.amountPaid - (change?.repriced?.refunded ?? 0)
-  /** What the guest paid for one ticket of a tier, by its id or its name. */
-  const paidPer = (tierId: string, label: string): number | undefined => {
-    const lines = change?.repriced?.lines ?? bookedTickets.map((item) => ({ tierId: item.tierId ?? '', label: item.label, quantity: item.quantity, unitPrice: item.unitPrice }))
-    return (lines.find((line) => line.tierId === tierId) ?? lines.find((line) => line.label === label))?.unitPrice
-  }
 
   const [activityId, setActivityId] = React.useState(current.activityId)
   const [dayKey, setDayKey] = React.useState(current.startsAt.slice(0, 10))
@@ -135,8 +104,8 @@ export function RescheduleClient({
   })
   const [picked, setPicked] = React.useState<string | null>(current.departureId)
   const [qty, setQty] = React.useState<Record<string, number>>({})
-  const [mode, setMode] = React.useState<PriceMode>('day')
-  const [custom, setCustom] = React.useState<Record<string, number>>({})
+  /** Don't charge what the move adds over what the guest paid. */
+  const [waive, setWaive] = React.useState(false)
   const [chargeFee, setChargeFee] = React.useState(false)
   const [notify, setNotify] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
@@ -163,8 +132,7 @@ export function RescheduleClient({
       next[first.id] = activity.kind === 'charter' ? 1 : Math.min(first.maxQuantity || current.party, current.party)
     }
     setQty(next)
-    setCustom({})
-    setMode('day')
+    setWaive(false)
     if (activity.id !== current.activityId) setPicked(null)
     else setPicked(current.departureId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,21 +180,22 @@ export function RescheduleClient({
   const dayTickets = choice
     ? priceBooking({ ...ctxFor(choice), activity, lines: lines.map((tier) => ({ tierId: tier.id, qty: qty[tier.id] ?? 0 })), party: activity.kind === 'charter' ? current.party : undefined }).subtotalTickets
     : lines.reduce((sum, tier) => sum + tier.price * (qty[tier.id] ?? 0), 0)
-  const perTicket = (tierId: string, label: string): number =>
-    mode === 'custom' ? (custom[tierId] ?? dayPer(tierId)) : mode === 'kept' ? (paidPer(tierId, label) ?? dayPer(tierId)) : dayPer(tierId)
-  const tickets = mode === 'day' ? dayTickets : lines.reduce((sum, tier) => sum + perTicket(tier.id, tier.label) * (qty[tier.id] ?? 0), 0)
+  const tickets = dayTickets
 
   const moved = picked !== current.departureId
   // The activity's move fee, with the defaults filled in as everywhere else.
   const moveFee = changesOf(activity).rescheduleFee
   const fee = moved && chargeFee ? moveFee : 0
   const newTotal = Math.max(0, otherCharges + tickets + fee)
-  const difference = newTotal - paid
+  /** What the move adds over what the guest already paid. The team can waive it. */
+  const extra = Math.max(0, newTotal - paid)
+  const waived = waive ? extra : 0
+  const finalTotal = newTotal - waived
+  const difference = finalTotal - paid
   const bookedHeadcount = (change?.repriced?.lines.map((line) => line.quantity) ?? bookedTickets.map((item) => item.quantity)).reduce((sum, count) => sum + count, 0)
   const changedTickets = lines.some((tier) => (qty[tier.id] ?? 0) !== (paidQty(tier.id, tier.label) ?? 0)) || headcount !== bookedHeadcount
-  const changed = moved || changedTickets || activity.id !== current.activityId || newTotal !== currentTotal
+  const changed = moved || changedTickets || activity.id !== current.activityId || finalTotal !== currentTotal
   const money = (minor: number) => formatCurrency(minor, currency, { decimals: minor % 100 !== 0 })
-  const symbol = currencySymbol(currency)
   const freeHours = activity.cancellationPolicy?.freeCancellationHours ?? 0
 
   function paidQty(tierId: string, label: string): number | undefined {
@@ -247,17 +216,19 @@ export function RescheduleClient({
     if (!choice || !fits || !changed || headcount === 0) return
     setSaving(true)
     const repriced: RepricedTickets = {
-      mode,
-      lines: lines.map((tier) => ({ tierId: tier.id, label: tier.label, quantity: qty[tier.id] ?? 0, unitPrice: perTicket(tier.id, tier.label) })),
+      mode: 'day',
+      lines: lines.map((tier) => ({ tierId: tier.id, label: tier.label, quantity: qty[tier.id] ?? 0, unitPrice: dayPer(tier.id) })),
       tickets,
-      total: newTotal,
+      total: finalTotal,
+      ...(waived > 0 ? { waived } : {}),
       refunded: (change?.repriced?.refunded ?? 0) + Math.max(0, -difference),
     }
     const what = [
       activity.id !== current.activityId ? `Moved to ${activity.name}` : null,
       moved ? `${formatDateLong(new Date(choice.startsAt))} at ${formatTime(choice.startsAt)}` : null,
       party !== current.party ? `${party} guests (was ${current.party})` : null,
-      newTotal !== currentTotal ? `total ${money(newTotal)} (was ${money(currentTotal)})` : null,
+      finalTotal !== currentTotal ? `total ${money(finalTotal)} (was ${money(currentTotal)})` : null,
+      waived > 0 ? `${money(waived)} difference waived` : null,
       difference < 0 ? `${money(-difference)} refunded` : difference > 0 ? `${money(difference)} to pay` : null,
     ].filter(Boolean).join(' · ')
     changeBooking(
@@ -490,7 +461,7 @@ export function RescheduleClient({
                     <div key={tier.id} className="flex items-center justify-between gap-3 px-4 py-3">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-foreground">{tier.label}</span>
-                        <span className="block text-xs text-subtle tabular-nums">{money(perTicket(tier.id, tier.label))}</span>
+                        <span className="block text-xs text-subtle tabular-nums">{money(dayPer(tier.id))}</span>
                       </span>
                       <span className="flex items-center gap-2">
                         <IconButton type="button" size="sm" variant="outline" aria-label={`Fewer ${tier.label}`} disabled={count <= 0} onClick={() => setQty({ ...qty, [tier.id]: count - 1 })}>
@@ -507,66 +478,18 @@ export function RescheduleClient({
               </div>
             </div>
 
-            {/* 4. price */}
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">4 · Price for this booking</h3>
-              <p className="mt-0.5 text-xs text-subtle">Only this booking changes. The activity&rsquo;s prices for everyone else stay as they are.</p>
-              <Segmented<PriceMode>
-                className="mt-3 w-full"
-                label="Price for this booking"
-                size="sm"
-                value={mode}
-                onValueChange={(next) => {
-                  if (next === 'custom' && Object.keys(custom).length === 0) {
-                    setCustom(Object.fromEntries(tiers.map((tier) => [tier.id, perTicket(tier.id, tier.label)])))
-                  }
-                  setMode(next)
-                }}
-                options={[
-                  { value: 'day', label: 'This day’s price' },
-                  ...(ownActivity ? [{ value: 'kept' as const, label: 'What they paid' }] : []),
-                  { value: 'custom', label: 'Set a price' },
-                ]}
-              />
-              {mode === 'custom' ? (
-                <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-primary/30 bg-primary-soft/20 p-3">
-                  {(lines.length > 0 ? lines : tiers).map((tier) => (
-                    <div key={tier.id} className="flex items-center justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-foreground">{tier.label}</span>
-                        <span className="block text-xs text-subtle">
-                          Day&rsquo;s price {money(dayPer(tier.id))}
-                          {ownActivity && paidPer(tier.id, tier.label) !== undefined ? ` · paid ${money(paidPer(tier.id, tier.label)!)}` : ''}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <MoneyInput label={`${tier.label} price per ticket`} symbol={symbol} value={custom[tier.id] ?? dayPer(tier.id)} onValueChange={(minor) => setCustom({ ...custom, [tier.id]: minor })} />
-                        <span className="text-xs text-subtle">each</span>
-                      </span>
-                    </div>
-                  ))}
-                  <button type="button" onClick={() => setCustom(Object.fromEntries(tiers.map((tier) => [tier.id, dayPer(tier.id)])))} className="inline-flex items-center gap-1 self-start text-xs font-medium text-primary hover:underline">
-                    <Undo2 className="size-3" aria-hidden="true" />
-                    Back to the day&rsquo;s price
-                  </button>
-                </div>
-              ) : mode === 'kept' ? (
-                <p className="mt-2 text-xs text-subtle">The guest keeps the price per ticket they booked at, whatever this day costs.</p>
-              ) : null}
-            </div>
-
             {/* summary */}
             <div className="rounded-2xl bg-surface-sunken p-4">
               <div className="flex flex-col gap-2 text-sm">
                 {lines.map((tier) => (
                   <div key={tier.id} className="flex justify-between gap-3">
                     <span className="text-muted">
-                      {tier.label} <span className="text-subtle">{qty[tier.id]} × {money(perTicket(tier.id, tier.label))}</span>
+                      {tier.label} <span className="text-subtle">{qty[tier.id]} × {money(dayPer(tier.id))}</span>
                     </span>
-                    <span className="text-foreground tabular-nums">{money(mode === 'day' && lines.length === 1 ? dayTickets : perTicket(tier.id, tier.label) * (qty[tier.id] ?? 0))}</span>
+                    <span className="text-foreground tabular-nums">{money(lines.length === 1 ? dayTickets : dayPer(tier.id) * (qty[tier.id] ?? 0))}</span>
                   </div>
                 ))}
-                {mode === 'day' && lines.length > 1 && dayTickets !== lines.reduce((sum, tier) => sum + dayPer(tier.id) * (qty[tier.id] ?? 0), 0) ? (
+                {lines.length > 1 && dayTickets !== lines.reduce((sum, tier) => sum + dayPer(tier.id) * (qty[tier.id] ?? 0), 0) ? (
                   <div className="flex justify-between gap-3 text-muted">
                     <span>Group and day adjustments</span>
                     <span className="tabular-nums">{money(dayTickets - lines.reduce((sum, tier) => sum + dayPer(tier.id) * (qty[tier.id] ?? 0), 0))}</span>
@@ -591,18 +514,39 @@ export function RescheduleClient({
                   <span className="block text-[0.6875rem] font-semibold tracking-[0.14em] text-subtle uppercase">New total</span>
                   <span className="block text-xs text-subtle">{headcount} {headcount === 1 ? 'ticket' : 'tickets'} · was {money(currentTotal)}</span>
                 </span>
-                <span className="font-display text-2xl font-semibold tracking-tight text-foreground tabular-nums">{formatCurrency(newTotal, currency, { decimals: true })}</span>
+                <span className="text-right">
+                  {waived > 0 ? <span className="block text-xs text-subtle line-through tabular-nums">{money(newTotal)}</span> : null}
+                  <span className="font-display text-2xl font-semibold tracking-tight text-foreground tabular-nums">{formatCurrency(finalTotal, currency, { decimals: true })}</span>
+                </span>
               </div>
               <div className="mt-3 flex flex-col gap-1.5 border-t border-line-subtle pt-3 text-sm">
                 <div className="flex justify-between gap-3 text-muted">
                   <span>Already paid</span>
                   <span className="text-success tabular-nums">−{money(paid)}</span>
                 </div>
+                {waived > 0 ? (
+                  <div className="flex justify-between gap-3 text-muted">
+                    <span>Difference waived</span>
+                    <span className="tabular-nums">−{money(waived)}</span>
+                  </div>
+                ) : null}
                 <div className={cn('flex items-center justify-between gap-3 rounded-xl px-3 py-2 font-semibold', difference < 0 ? 'bg-success-soft text-success' : difference > 0 ? 'bg-warning-soft text-warning' : 'bg-surface text-muted')}>
-                  <span>{difference < 0 ? 'Refund to their card' : difference > 0 ? 'Guest pays the difference' : 'Nothing to pay or refund'}</span>
+                  <span>{difference < 0 ? 'Refund to their card' : difference > 0 ? 'Guest pays the difference' : waived > 0 ? 'Nothing more to pay' : 'Nothing to pay or refund'}</span>
                   <span className="tabular-nums">{difference === 0 ? money(0) : money(Math.abs(difference))}</span>
                 </div>
               </div>
+              {extra > 0 ? (
+                <label className={cn('mt-3 flex cursor-pointer items-start justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors', waive ? 'border-primary bg-primary-soft/30' : 'border-line bg-surface')}>
+                  <span className="flex items-start gap-2.5">
+                    <HandCoins className={cn('mt-0.5 size-4 shrink-0', waive ? 'text-primary' : 'text-faint')} aria-hidden="true" />
+                    <span>
+                      <span className="block text-sm font-medium text-foreground">Waive the {money(extra)} difference</span>
+                      <span className="block text-xs text-subtle">The new time costs more than they paid. Switch on to move them without charging the extra.</span>
+                    </span>
+                  </span>
+                  <Switch checked={waive} onCheckedChange={setWaive} aria-label={`Waive the ${money(extra)} difference`} />
+                </label>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-2">

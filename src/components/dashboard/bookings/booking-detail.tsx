@@ -270,9 +270,13 @@ export function BookingDetailContent({
         const others = seeded.lineItems.filter((item) => item.kind !== 'ticket')
         const tickets = repriced.lines.map((line, index) => ({ id: `repriced_${index}`, label: line.label, tierId: line.tierId, kind: 'ticket' as const, quantity: line.quantity, unitPrice: line.unitPrice, total: line.unitPrice * line.quantity }))
         const oldTickets = seeded.lineItems.filter((item) => item.kind === 'ticket').reduce((sum, item) => sum + item.total, 0)
+        // A difference the team waived reads as a discount, so the lines still add up to the total.
+        const waived = repriced.waived ?? 0
+        const waiver = waived > 0 ? [{ id: 'repriced_waived', label: 'Waived on reschedule', kind: 'discount' as const, quantity: 1, unitPrice: -waived, total: -waived }] : []
         return {
-          lineItems: [...tickets, ...others],
+          lineItems: [...tickets, ...others, ...waiver],
           subtotal: seeded.subtotal - oldTickets + repriced.tickets,
+          discountTotal: seeded.discountTotal + waived,
           total: repriced.total,
           amountPaid: seeded.amountPaid - repriced.refunded,
           ...(repriced.refunded > 0 ? { refundAmount: (seeded.refundAmount ?? 0) + repriced.refunded } : {}),

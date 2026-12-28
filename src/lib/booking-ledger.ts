@@ -96,6 +96,8 @@ export interface RepricedTickets {
   total: number
   /** Paid back to the card when the move came out cheaper than what was paid. */
   refunded: number
+  /** What the move added over what was paid, which the team chose not to charge. Already taken off `total`. */
+  waived?: number
 }
 
 export interface LedgerStore {
