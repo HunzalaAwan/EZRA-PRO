@@ -1,5 +1,5 @@
 import type { Activity, ActivityKind, ChargeBy, CurrencyCode, PriceChange, PriceChangeKind, PriceTier } from '@/types'
-import { applyRules, type PricingRule } from '@/lib/pricing'
+import { applyRules, changeOf, ruleEffect, type PricingRule } from '@/lib/pricing'
 import { rateFor, rentalModes, type RentalMode } from '@/lib/activity-kinds'
 import { spanPrice } from '@/lib/rental-terms'
 import { extraSpotsOf, privateMostOf, slotExtraSpotsOf, spotsPlanOf } from '@/lib/extra-spots'
@@ -479,31 +479,30 @@ function runSteps(activity: PricedActivity, scope: Scope, base: number, ctx: Pri
     if (best) take(best.change)
   }
 
-  // 6. The time slot's dynamic pricing, then the business's rules: one combined multiplier,
-  //    multiplied in once, so the rounding is exactly what it always was.
-  let scale = 1
+  // 6. The time slot's dynamic pricing, then the business's rules: a set price, then their
+  //    percentages and fixed amounts.
   const multiplier = ctx.priceMultiplier ?? 1
   if (multiplier > 0 && multiplier !== 1) {
-    scale = multiplier
+    price *= multiplier
     const effect = percentEffect((multiplier - 1) * 100)
     const name = multiplier > 1 ? 'Peak time' : 'Off-peak'
     applied.push({ id: 'dynamic', name, kind: 'dynamic', source: 'dynamic', effect, label: `${name} ${effectLabel(effect)}` })
   }
-  const rules = ctx.businessRules ?? []
+  // A free ticket (an infant) stays free: only percentages, which leave it at nothing, reach it.
+  const rules = (ctx.businessRules ?? []).filter((rule) => base > 0 || changeOf(rule) === 'percent')
   if (rules.length > 0 && ctx.startsAt) {
     // How full the time slot is, for filling-up and quiet-time rules. A private activity's time slot
     // is one group's, booked or not, so those rules leave it out.
     const fill = (activity.kind ?? 'trip') === 'charter' ? {} : { capacity, booked: ctx.booked }
-    const result = applyRules(rules, { activitySlug: activity.slug, startsAt: ctx.startsAt, nowIso: ctx.nowIso ?? ctx.startsAt, guests: Math.max(1, guests), ...fill })
+    const result = applyRules(rules, { activitySlug: activity.slug, startsAt: ctx.startsAt, nowIso: ctx.nowIso ?? ctx.startsAt, guests: Math.max(1, guests), price, ...fill })
     if (result.applied.length > 0) {
-      scale *= result.multiplier
+      price = result.apply(price)
       for (const rule of result.applied) {
-        const effect = percentEffect(rule.percent)
-        applied.push({ id: rule.id, name: rule.name, kind: 'business', source: 'business', effect, label: `${rule.name} ${effectLabel(effect)}` })
+        const effect = ruleEffect(rule)
+        applied.push({ id: rule.id, name: rule.name, kind: 'business', source: 'business', effect, label: `${rule.name} ${effectLabel(effect, currency)}` })
       }
     }
   }
-  if (scale !== 1) price *= scale
 
   // 7. Whole minor units, never below nothing.
   return { price: Math.max(0, Math.round(price)), factor, applied }

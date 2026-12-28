@@ -12,8 +12,12 @@ export interface PricingRule {
   id: string
   name: string
   kind: RuleKind
-  /** Percent change: -10 is ten percent off, 15 is fifteen percent up. */
+  /** Percent change: -10 is ten percent off, 15 is fifteen percent up. Used when `change` is percent (or absent). */
   percent: number
+  /** How the rule moves the price. Absent: percent. */
+  change?: RuleChange
+  /** amount: minor units added to each ticket (negative takes off). set: the ticket's price, minor units. */
+  amount?: number
   /** Activity slugs it applies to; empty means every activity. */
   activitySlugs: string[]
   /** season: from/to "MM-DD"; weekday: 0..6; early_bird: days ahead; last_minute: hours within; group: guests at least. */
@@ -32,6 +36,48 @@ export interface PricingRule {
   /** filling_up: at least this percent of the time slot's spots booked. slow_time: under this percent. */
   soldPercent?: number
   active: boolean
+}
+
+/** percent: up or down by a share. amount: up or down by a fixed sum per ticket. set: a fixed price per ticket. */
+export type RuleChange = 'percent' | 'amount' | 'set'
+
+export const RULE_CHANGE_LABEL: Record<RuleChange, string> = {
+  percent: 'By a percentage',
+  amount: 'By a fixed amount',
+  set: 'To a set price',
+}
+
+export const changeOf = (rule: PricingRule): RuleChange => rule.change ?? 'percent'
+
+/** The rule as a price effect, the same shape the activity's own changes use. */
+export function ruleEffect(rule: PricingRule): { type: RuleChange; value: number } {
+  const change = changeOf(rule)
+  return { type: change, value: change === 'percent' ? rule.percent : Math.round(rule.amount ?? 0) }
+}
+
+/** What one rule makes of a ticket price, minor units. */
+export function priceAfterRule(rule: PricingRule, price: number): number {
+  const effect = ruleEffect(rule)
+  if (effect.type === 'set') return Math.max(0, effect.value)
+  if (effect.type === 'amount') return Math.max(0, price + effect.value)
+  return price * (1 + effect.value / 100)
+}
+
+/** Whether the rule takes money off: a discount reads green, a rise amber. A set price compares with `price` when given. */
+export function ruleLowers(rule: PricingRule, price?: number): boolean {
+  const effect = ruleEffect(rule)
+  if (effect.type === 'set') return price === undefined ? true : effect.value < price
+  return effect.value < 0
+}
+
+/** "+15%", "−10%", "+$10", "−$5", "$99". */
+export function ruleChangeLabel(rule: PricingRule, currency = 'USD'): string {
+  const effect = ruleEffect(rule)
+  const money = (minor: number) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: minor % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(minor / 100)
+  if (effect.type === 'percent') return effect.value >= 0 ? `+${effect.value}%` : `−${Math.abs(effect.value)}%`
+  if (effect.type === 'amount') return effect.value >= 0 ? `+${money(effect.value)}` : `−${money(Math.abs(effect.value))}`
+  return money(effect.value)
 }
 
 export interface PromoCode {
@@ -147,6 +193,8 @@ export interface PriceContext {
   /** The time slot's spots, and how many are booked before this booking: for filling-up and quiet-time rules. */
   capacity?: number
   booked?: number
+  /** The ticket price the rules start from, to tell which rule is best for the guest. Absent: a $100 ticket. */
+  price?: number
 }
 
 const mmdd = (iso: string) => iso.slice(5, 10)
@@ -208,9 +256,9 @@ export function ruleMatches(rule: PricingRule, context: PriceContext): boolean {
   }
 }
 
-/** The rule best for the guest: the lowest percent; the first listed on a tie. */
-function bestOf(rules: PricingRule[]): PricingRule | undefined {
-  return rules.reduce<PricingRule | undefined>((best, rule) => (!best || rule.percent < best.percent ? rule : best), undefined)
+/** The rule best for the guest: the lowest price it leaves; the first listed on a tie. */
+function bestOf(rules: PricingRule[], price: number): PricingRule | undefined {
+  return rules.reduce<PricingRule | undefined>((best, rule) => (!best || priceAfterRule(rule, price) < priceAfterRule(best, price) ? rule : best), undefined)
 }
 
 /**
@@ -218,32 +266,51 @@ function bestOf(rules: PricingRule[]): PricingRule | undefined {
  * save 15% gives a group of 12 the 15%; 13+ add 10% and 20+ add 20% gives a
  * group of 25 the 20%. Two rules on the same size: the best for the guest.
  */
-function biggestStep(rules: PricingRule[]): PricingRule | undefined {
+function biggestStep(rules: PricingRule[], price: number): PricingRule | undefined {
   return rules.reduce<PricingRule | undefined>((top, rule) => {
     if (!top) return rule
     const size = rule.minGuests ?? 8
     const topSize = top.minGuests ?? 8
-    return size > topSize || (size === topSize && rule.percent < top.percent) ? rule : top
+    return size > topSize || (size === topSize && priceAfterRule(rule, price) < priceAfterRule(top, price)) ? rule : top
   }, undefined)
 }
 
 /**
- * Every matching rule, applied one after another. Never below half price.
- * Two kinds don't stack, so steps work as steps: of the group sizes a booking
- * reaches only the biggest step applies, and of the demand rules (early bird,
- * last minute, filling up, quiet times) only the best one for the guest.
+ * Every matching rule. Two kinds don't stack, so steps work as steps: of the
+ * group sizes a booking reaches only the biggest step applies, and of the
+ * demand rules (early bird, last minute, filling up, quiet times) only the
+ * best one for the guest.
+ *
+ * `apply` prices a ticket: a set price first (the lowest, when two match),
+ * then the percentages, then the fixed amounts. Percentages and amounts never
+ * take a price below half of where they started; a set price is the price.
+ * `multiplier` is the percentages alone.
  */
-export function applyRules(rules: PricingRule[], context: PriceContext): { multiplier: number; applied: PricingRule[] } {
+export function applyRules(
+  rules: PricingRule[],
+  context: PriceContext,
+): { multiplier: number; applied: PricingRule[]; apply: (price: number) => number } {
+  const reference = context.price && context.price > 0 ? context.price : 10_000
   const matched = rules.filter((rule) => ruleMatches(rule, context))
-  const group = biggestStep(matched.filter((rule) => rule.kind === 'group'))
-  const demand = bestOf(matched.filter((rule) => DEMAND_RULE_KINDS.includes(rule.kind)))
+  const group = biggestStep(matched.filter((rule) => rule.kind === 'group'), reference)
+  const demand = bestOf(matched.filter((rule) => DEMAND_RULE_KINDS.includes(rule.kind)), reference)
   const applied = matched.filter((rule) => (rule.kind === 'group' ? rule === group : DEMAND_RULE_KINDS.includes(rule.kind) ? rule === demand : true))
-  const multiplier = applied.reduce((product, rule) => product * (1 + rule.percent / 100), 1)
-  return { multiplier: Math.max(0.5, Math.round(multiplier * 1000) / 1000), applied }
+  const percents = applied.filter((rule) => changeOf(rule) === 'percent')
+  const amounts = applied.filter((rule) => changeOf(rule) === 'amount')
+  const sets = applied.filter((rule) => changeOf(rule) === 'set')
+  const product = percents.reduce((total, rule) => total * (1 + rule.percent / 100), 1)
+  const multiplier = Math.max(0.5, Math.round(product * 1000) / 1000)
+  const added = amounts.reduce((total, rule) => total + Math.round(rule.amount ?? 0), 0)
+  const apply = (price: number) => {
+    const start = sets.length > 0 ? Math.min(...sets.map((rule) => Math.max(0, Math.round(rule.amount ?? 0)))) : price
+    if (percents.length === 0 && amounts.length === 0) return start
+    return Math.max(start * 0.5, start * multiplier + added, 0)
+  }
+  return { multiplier, applied, apply }
 }
 
-export function ruleSummary(rule: PricingRule): string {
-  const sign = rule.percent > 0 ? `+${rule.percent}%` : `${rule.percent}%`
+export function ruleSummary(rule: PricingRule, currency = 'USD'): string {
+  const sign = changeOf(rule) === 'set' ? `${ruleChangeLabel(rule, currency)} a ticket` : `${ruleChangeLabel(rule, currency)}${changeOf(rule) === 'amount' ? ' a ticket' : ''}`
   switch (rule.kind) {
     case 'season': {
       // "MM-DD" ends read as "Dec 18"; anything else as typed.

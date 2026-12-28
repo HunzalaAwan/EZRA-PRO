@@ -36,16 +36,20 @@ import { getActivityBySlug, tenantBySlug } from '@/lib/demo-core'
 import { effectLabel, groupPriced, groupTierOf, guestLimitOf, priceBooking, privatePerPerson, type PriceBookingResult } from '@/lib/price-engine'
 import {
   DEMAND_RULE_KINDS,
+  RULE_CHANGE_LABEL,
   RULE_KIND_LABEL,
+  changeOf,
   dayLabel,
   newGiftCode,
+  ruleLowers,
   ruleSummary,
   type GiftCard,
   type PricingRule,
   type PromoCode,
+  type RuleChange,
   type RuleKind,
 } from '@/lib/pricing'
-import { cn, formatCurrency, formatDateLong, pluralize } from '@/lib/utils'
+import { cn, currencySymbol, formatCurrency, formatDateLong, pluralize } from '@/lib/utils'
 import type { Activity, CurrencyCode, TransferConfig, TransferTrip } from '@/types'
 import { activeZones, biggestVehicle, planVehicles, transferOf, transferRateFor, tripLabel, tripsOffered, type TransferPricing, isBetweenTrip } from '@/lib/transfers'
 
@@ -164,7 +168,7 @@ function RulesTab({ pricing, tenantSlug, activities, currency, nowIso, peaks, fi
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>Price rules</CardTitle>
-            <CardDescription>Applied one after another to the ticket price. They never take a price below half.</CardDescription>
+            <CardDescription>Move the ticket price by a percentage or a fixed amount, or set it outright. Percentages and amounts never take a price below half.</CardDescription>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Select value={forSlug} onValueChange={setForSlug}>
@@ -184,15 +188,15 @@ function RulesTab({ pricing, tenantSlug, activities, currency, nowIso, peaks, fi
           <ul className="flex list-none flex-col divide-y divide-line-subtle p-0">
             {shown.map((rule) => (
               <li key={rule.id} className={cn('flex items-start gap-4 px-5 py-4', !rule.active && 'opacity-60')}>
-                <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-xl', rule.percent < 0 ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}>
-                  <TrendingUp className={cn('size-[1.125rem]', rule.percent < 0 && 'rotate-180')} />
+                <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-xl', ruleLowers(rule) ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}>
+                  <TrendingUp className={cn('size-[1.125rem]', ruleLowers(rule) && 'rotate-180')} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
                     {rule.name}
                     <Badge variant="neutral" size="sm">{RULE_KIND_LABEL[rule.kind]}</Badge>
                   </p>
-                  <p className="mt-0.5 text-sm text-muted">{ruleSummary(rule)}</p>
+                  <p className="mt-0.5 text-sm text-muted">{ruleSummary(rule, currency)}</p>
                   <p className="mt-0.5 text-xs text-subtle">{appliesTo(rule.activitySlugs, activities)}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -207,7 +211,7 @@ function RulesTab({ pricing, tenantSlug, activities, currency, nowIso, peaks, fi
 
       <PriceCheck tenantSlug={tenantSlug} activities={activities} currency={currency} nowIso={nowIso} rules={pricing.rules} peaks={peaks} fills={fills} focusSlug={forSlug === EVERY ? undefined : forSlug} />
 
-      <RuleDialog rule={editing} activities={activities} todayKey={nowIso.slice(0, 10)} onClose={() => setEditing(null)} onSave={save} onDelete={(id) => { pricing.setRules(pricing.rules.filter((entry) => entry.id !== id)); setEditing(null); toast('Rule removed') }} />
+      <RuleDialog rule={editing} activities={activities} currency={currency} todayKey={nowIso.slice(0, 10)} onClose={() => setEditing(null)} onSave={save} onDelete={(id) => { pricing.setRules(pricing.rules.filter((entry) => entry.id !== id)); setEditing(null); toast('Rule removed') }} />
     </div>
   )
 }
@@ -550,9 +554,38 @@ function ActivityPicker({ scope, onScopeChange, value, onChange, activities }: {
   )
 }
 
+/**
+ * A money box: typed in whole units and cents ("12.50"), kept as minor units
+ * (1250). It holds its own text while typing, so "12." isn't tidied to "12".
+ */
+function MoneyInput({ value, onValueChange, symbol, min, ...props }: Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min'> & { value: number; onValueChange: (minor: number) => void; symbol: string; min?: number }) {
+  const [text, setText] = React.useState(() => String(value / 100))
+  // Follow outside changes (another mode picked), not this box's own typing.
+  React.useEffect(() => {
+    setText((current) => (Math.round((Number(current) || 0) * 100) === value ? current : String(value / 100)))
+  }, [value])
+  return (
+    <Input
+      {...props}
+      type="text"
+      inputMode="decimal"
+      leftIcon={<span className="text-xs text-subtle">{symbol}</span>}
+      value={text}
+      onChange={(e) => {
+        const next = e.target.value.replace(/[^\d.-]/g, '')
+        setText(next)
+        const minor = Math.round((Number(next) || 0) * 100)
+        onValueChange(min === undefined ? minor : Math.max(min, minor))
+      }}
+    />
+  )
+}
+
 /** A rule has a name, the activities it is for, and what its kind goes by. */
 function ruleReady(rule: PricingRule, scope: Scope): boolean {
   if (!rule.name.trim()) return false
+  // A fixed amount of nothing moves no price.
+  if (changeOf(rule) === 'amount' && !rule.amount) return false
   if (scope === 'chosen' && rule.activitySlugs.length === 0) return false
   switch (rule.kind) {
     case 'season':
@@ -578,7 +611,7 @@ function nextKey(mmdd: string, todayKey: string): string {
 /** A whole number typed into a field, kept between min and max. */
 const whole = (value: string, min: number, max: number) => Math.max(min, Math.min(max, Math.floor(Number(value)) || min))
 
-function RuleDialog({ rule, activities, todayKey, onClose, onSave, onDelete }: { rule: PricingRule | null; activities: PricingActivity[]; todayKey: string; onClose: () => void; onSave: (rule: PricingRule) => void; onDelete: (id: string) => void }) {
+function RuleDialog({ rule, activities, currency, todayKey, onClose, onSave, onDelete }: { rule: PricingRule | null; activities: PricingActivity[]; currency: CurrencyCode; todayKey: string; onClose: () => void; onSave: (rule: PricingRule) => void; onDelete: (id: string) => void }) {
   const [draft, setDraft] = React.useState<PricingRule | null>(rule)
   const [scope, setScope] = React.useState<Scope>(scopeOf(rule?.activitySlugs))
   const [pendingDate, setPendingDate] = React.useState('')
@@ -589,6 +622,15 @@ function RuleDialog({ rule, activities, todayKey, onClose, onSave, onDelete }: {
   }, [rule])
   if (!draft) return null
   const set = (patch: Partial<PricingRule>) => setDraft({ ...draft, ...patch })
+  const change = changeOf(draft)
+  const switchChange = (next: RuleChange) => {
+    if (next === change) return
+    // A sensible start for each: 10% off, $10 off a ticket, or a $99 ticket.
+    if (next === 'percent') set({ change: 'percent', percent: draft.percent || -10, amount: undefined })
+    else if (next === 'amount') set({ change: 'amount', amount: -1000 })
+    else set({ change: 'set', amount: 9900 })
+  }
+  const symbol = currencySymbol(currency)
   // A kind starts with what its sentence needs.
   const switchKind = (kind: RuleKind) => {
     const patch: Partial<PricingRule> = { kind }
@@ -620,16 +662,44 @@ function RuleDialog({ rule, activities, todayKey, onClose, onSave, onDelete }: {
       <DialogContent size="md">
         <DialogHeader divider>
           <DialogTitle>{draft.id ? `Edit ${draft.name}` : 'Add a price rule'}</DialogTitle>
-          <DialogDescription>Negative percentages are discounts; positive ones raise the price.</DialogDescription>
+          <DialogDescription>Choose when it applies and how it moves the price. Negative numbers are discounts; positive ones raise the price.</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4 py-4">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
-            <Field label="Name" required>
-              {(control) => <Input {...control} value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Early bird" />}
-            </Field>
-            <Field label="Change %">
-              {(control) => <Input {...control} type="number" min={-50} max={100} value={draft.percent} onChange={(e) => set({ percent: Math.max(-50, Math.min(100, Number(e.target.value) || 0)) })} />}
-            </Field>
+          <Field label="Name" required>
+            {(control) => <Input {...control} value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Early bird" />}
+          </Field>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-foreground">Change the price</span>
+            <div role="radiogroup" aria-label="Change the price" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface-sunken p-1">
+              {(Object.keys(RULE_CHANGE_LABEL) as RuleChange[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={change === option}
+                  onClick={() => switchChange(option)}
+                  className={cn(
+                    'rounded-lg px-2 py-2 text-[0.8125rem] font-medium transition-colors',
+                    change === option ? 'bg-surface text-foreground shadow-sm ring-1 ring-line' : 'text-muted hover:text-foreground',
+                  )}
+                >
+                  {RULE_CHANGE_LABEL[option]}
+                </button>
+              ))}
+            </div>
+            {change === 'percent' ? (
+              <Field label="Percentage" description="−10 takes 10% off; 15 adds 15%. Between −50 and 100.">
+                {(control) => <Input {...control} type="number" min={-50} max={100} suffix="%" value={draft.percent} onChange={(e) => set({ percent: Math.max(-50, Math.min(100, Number(e.target.value) || 0)) })} />}
+              </Field>
+            ) : change === 'amount' ? (
+              <Field label="Amount per ticket" description={`−10 takes ${symbol}10 off each ticket; 10 adds ${symbol}10.`}>
+                {(control) => <MoneyInput {...control} symbol={symbol} value={draft.amount ?? 0} onValueChange={(amount) => set({ amount })} />}
+              </Field>
+            ) : (
+              <Field label="Price per ticket" description="Each ticket costs exactly this while the rule applies. Free tickets stay free.">
+                {(control) => <MoneyInput {...control} symbol={symbol} min={0} value={draft.amount ?? 0} onValueChange={(amount) => set({ amount })} />}
+              </Field>
+            )}
           </div>
           <Field label="When it applies">
             <Select value={draft.kind} onValueChange={(value) => switchKind(value as RuleKind)}>
@@ -748,7 +818,7 @@ function RuleDialog({ rule, activities, todayKey, onClose, onSave, onDelete }: {
             <ActivityPicker scope={scope} onScopeChange={setScope} value={draft.activitySlugs} onChange={(activitySlugs) => set({ activitySlugs })} activities={activities} />
           </Field>
           <p className="rounded-lg bg-surface-sunken px-3 py-2 text-sm text-foreground">
-            {ruleSummary(draft)}
+            {ruleSummary(draft, currency)}
             <span className="text-muted"> · {forWhom}</span>
           </p>
         </DialogBody>

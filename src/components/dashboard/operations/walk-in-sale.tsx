@@ -38,7 +38,7 @@ import { useWalkIns } from '@/hooks/use-walk-ins'
 import { ACTIVITY_KIND_META } from '@/lib/activity-kinds'
 import { addOnPer, addOnUnits } from '@/lib/places'
 import type { TransferHold } from '@/lib/transfers'
-import { applyRules, findPromo, giftProblem, promoDiscount, promoProblem } from '@/lib/pricing'
+import { applyRules, findPromo, giftProblem, promoDiscount, promoProblem, ruleChangeLabel } from '@/lib/pricing'
 import { clamp, cn, formatCurrency, formatTime, pluralize } from '@/lib/utils'
 import { EMPTY_GUEST, WALK_IN_SOURCES, summarize, type WalkInGuest, type WalkInRecord } from '@/lib/walk-ins'
 import type { Activity, ActivityKind, CurrencyCode, PickupZone } from '@/types'
@@ -390,7 +390,7 @@ function WalkInTill({
   const seatsUsed = groupTier ? groupCount * groupSeats : privateTickets ? (headcount > 0 ? 1 : 0) : tiers.reduce((sum, tier) => sum + (tier.seat ? (qty[tier.id] ?? 0) : 0), 0)
   // How full the time slot is, for filling-up and quiet-time rules.
   const slotBooked = slot ? (slot.booked ?? (slot.capacity !== undefined ? Math.max(0, slot.capacity - slot.seatsLeft) : undefined)) : undefined
-  const rules = activity && slot ? applyRules(pricing.rules, { activitySlug: activity.slug, startsAt: slot.startsAt, nowIso, guests: Math.max(1, guests), capacity: slot.capacity, booked: slotBooked }) : { multiplier: 1, applied: [] }
+  const rules = activity && slot ? applyRules(pricing.rules, { activitySlug: activity.slug, startsAt: slot.startsAt, nowIso, guests: Math.max(1, guests), capacity: slot.capacity, booked: slotBooked }) : { multiplier: 1, applied: [], apply: (price: number) => price }
   const priceCtx: PriceContext | undefined = slot
     ? { startsAt: slot.startsAt, nowIso, capacity: slot.capacity, booked: slotBooked, priceMultiplier: slot.priceMultiplier, businessRules: pricing.rules }
     : undefined
@@ -413,11 +413,11 @@ function WalkInTill({
     extraEach > 0 && activity?.kind !== 'charter' && Boolean(pricedSource) && usualSpotsLeft(forSlot(pricedSource!, entry), { capacity: entry.capacity, booked: entry.booked }) <= 0
   /** A ticket's price at this time: the engine's, or the plain price with the business rules. */
   const tierUnit = (tier: WalkInActivity['tiers'][number]) =>
-    engineActivity && priceCtx ? unitPrice(engineActivity, tier.id, { ...priceCtx, guests: priced?.guests }) : Math.round(tier.price * rules.multiplier)
+    engineActivity && priceCtx ? unitPrice(engineActivity, tier.id, { ...priceCtx, guests: priced?.guests }) : Math.round(rules.apply(tier.price))
   /** What moved the prices, in a few words each. */
   const appliedLabels = priced
     ? priced.appliedChanges.filter((change) => change.source !== 'dynamic').map((change) => ({ id: change.id, label: change.label }))
-    : rules.applied.map((rule) => ({ id: rule.id, label: `${rule.name} ${rule.percent > 0 ? '+' : ''}${rule.percent}%` }))
+    : rules.applied.map((rule) => ({ id: rule.id, label: `${rule.name} ${ruleChangeLabel(rule, currency)}` }))
 
   const ride = transport && pricedSource ? priceTransport(pricedSource, getThere, Math.max(1, guests), transportZones.find((zone) => zone.id === getThere.zoneId)?.name) : null
   const transportErrors = transport ? choiceErrors(transport, getThere) : {}
@@ -429,7 +429,7 @@ function WalkInTill({
               ...priced.ticketLines.map((line) => ({ label: `${line.quantity} × ${line.label}`, total: line.total })),
               ...priced.adjustments.map((entry) => ({ label: entry.label, total: entry.amount })),
             ]
-          : tiers.filter((tier) => (qty[tier.id] ?? 0) > 0).map((tier) => ({ label: `${qty[tier.id]} × ${tier.label}`, total: Math.round(tier.price * rules.multiplier) * (qty[tier.id] ?? 0) }))),
+          : tiers.filter((tier) => (qty[tier.id] ?? 0) > 0).map((tier) => ({ label: `${qty[tier.id]} × ${tier.label}`, total: Math.round(rules.apply(tier.price)) * (qty[tier.id] ?? 0) }))),
         ...activity.addOns
           .filter((addOn) => extras[addOn.id])
           .map((addOn) => {

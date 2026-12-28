@@ -5,7 +5,7 @@ import { Gift, Tag, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { findPromo, giftProblem, promoProblem, type GiftCard, type PricingRule, type PromoCode } from '@/lib/pricing'
+import { findPromo, giftProblem, promoProblem, ruleChangeLabel, type GiftCard, type PricingRule, type PromoCode } from '@/lib/pricing'
 import { formatCurrency } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 
@@ -72,7 +72,7 @@ export function CheckoutDiscounts({
       </h2>
       {rules.length > 0 ? (
         <p className="text-sm text-muted">
-          Already applied: {rules.map((rule) => `${rule.name} (${rule.percent > 0 ? '+' : ''}${rule.percent}%)`).join(', ')}.
+          Already applied: {rules.map((rule) => `${rule.name} (${ruleChangeLabel(rule, currency)})`).join(', ')}.
         </p>
       ) : null}
       <form
