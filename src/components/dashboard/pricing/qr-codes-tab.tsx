@@ -53,6 +53,7 @@ import {
 import { cn, formatCurrency, formatDateShort } from '@/lib/utils'
 import type { CurrencyCode } from '@/types'
 import type { PricingActivity } from './pricing-client'
+import { PosterStudio, type PosterSubject } from './qr-poster-studio'
 
 /* ==========================================================================
    QR CODES
@@ -102,40 +103,13 @@ async function downloadPng(name: string, svg: string, size = 1024) {
   }, 'image/png')
 }
 
-const escapeHtml = (value: string) => value.replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char] ?? char)
-
-function printPoster({ business, link, label, partner, activity }: { business: string; link: string; label: string; partner?: string; activity?: string }) {
-  const popup = window.open('', '_blank', 'width=720,height=960')
-  if (!popup) return toast.error('Allow pop-ups to print the poster')
-  popup.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(business)} QR poster</title>
-<style>
-  @page { size: A5; margin: 14mm }
-  * { box-sizing: border-box }
-  body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #0b0b12; display: grid; place-items: center; min-height: 100vh }
-  .card { width: 100%; max-width: 520px; border: 2px solid #0b0b12; border-radius: 28px; padding: 40px 36px; text-align: center }
-  .eyebrow { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; opacity: .65 }
-  h1 { margin: 10px 0 6px; font-size: 34px; line-height: 1.1 }
-  p { margin: 0; font-size: 16px; opacity: .8 }
-  .qr { margin: 26px auto 18px; width: 300px; height: 300px }
-  .qr svg { width: 100%; height: 100% }
-  .link { font-size: 12px; opacity: .6; word-break: break-all }
-  .partner { margin-top: 18px; font-size: 13px; opacity: .7 }
-</style></head><body><div class="card">
-  <div class="eyebrow">${escapeHtml(business)}</div>
-  <h1>Scan to book${activity ? `<br>${escapeHtml(activity)}` : ''}</h1>
-  <p>Live availability and instant confirmation on your phone.</p>
-  <div class="qr">${qrSvg(link, 600)}</div>
-  <div class="link">${escapeHtml(link)}</div>
-  ${partner ? `<div class="partner">Brought to you by ${escapeHtml(partner)} · ${escapeHtml(label)}</div>` : ''}
-</div><script>window.onload = () => { window.print() }</script></body></html>`)
-  popup.document.close()
-}
-
 export function QrCodesTab({ tenantSlug, tenantName, currency, activities, todayKey }: { tenantSlug: string; tenantName: string; currency: CurrencyCode; activities: PricingActivity[]; todayKey: string }) {
   const { store, save } = useQrCodes(tenantSlug, () => seedQrStore(activities, todayKey))
   const [view, setView] = React.useState<View>('codes')
   const [origin, setOrigin] = React.useState('')
   const [editingCode, setEditingCode] = React.useState<QrCode | 'new' | null>(null)
+  /** The code whose poster is being designed. */
+  const [posterFor, setPosterFor] = React.useState<PosterSubject | null>(null)
   const [editingPartner, setEditingPartner] = React.useState<Partner | 'new' | null>(null)
   const [payoutFor, setPayoutFor] = React.useState<Partner | null>(null)
   React.useEffect(() => setOrigin(window.location.origin), [])
@@ -335,8 +309,8 @@ export function QrCodesTab({ tenantSlug, tenantName, currency, activities, today
                       </dl>
 
                       <div className="mt-auto flex flex-wrap gap-2">
-                        <Button size="sm" variant="secondary" leftIcon={<Printer />} onClick={() => printPoster({ business: tenantName, link: linkOf(code), label: code.label, partner: partner?.name, activity: activity?.name })}>
-                          Print poster
+                        <Button size="sm" variant="secondary" leftIcon={<Printer />} onClick={() => setPosterFor({ business: tenantName, link: linkOf(code), code: code.code, label: code.label, partner: partner?.name, activity: activity?.name })}>
+                          Posters
                         </Button>
                         <Button size="sm" variant="ghost" leftIcon={<Download />} onClick={() => void downloadPng(`${fileName(code)}.png`, qrSvg(linkOf(code), 1024))}>
                           PNG
@@ -508,6 +482,8 @@ export function QrCodesTab({ tenantSlug, tenantName, currency, activities, today
       <p className="text-xs text-subtle">
         How tracking works: each QR code opens your storefront with its own code in the link. The scan is counted, and any booking made on that phone in the next {ATTRIBUTION_DAYS} days is credited to the code and its partner.
       </p>
+
+      <PosterStudio subject={posterFor} onClose={() => setPosterFor(null)} />
 
       {editingCode ? (
         <CodeDialog
