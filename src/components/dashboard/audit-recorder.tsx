@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { useWorkspace } from '@/components/dashboard/workspace-provider'
-import { areaForKey, describeWrite, exampleEntries, readAudit, writeAudit, auditKey, type AuditActor } from '@/lib/audit-log'
+import { areaForKey, describeWrite, readAudit, writeAudit, auditKey, type AuditActor, type AuditEntry } from '@/lib/audit-log'
 import { defaultNotificationPrefs } from '@/lib/notification-prefs'
 import { defaultGiftCards, defaultPromos, defaultRules } from '@/lib/pricing'
 import type { Tenant } from '@/types'
@@ -70,17 +70,21 @@ function patchStorage() {
   }
 }
 
-export function AuditRecorder({ actor, team }: { actor: AuditActor; team: AuditActor[] }) {
+export function AuditRecorder({ actor }: { actor: AuditActor; team?: AuditActor[] }) {
   const { tenant } = useWorkspace()
 
-  // A first visit gets a fortnight of example history from the team, so the log reads as it will.
+  // Tidy the saved log once per visit: entries past 30 days, and the example entries earlier versions added, go.
   React.useEffect(() => {
     try {
-      if (window.localStorage.getItem(auditKey(tenant.slug)) === null) writeAudit(tenant.slug, exampleEntries(team))
+      const raw = window.localStorage.getItem(auditKey(tenant.slug))
+      if (raw === null) return
+      const saved = JSON.parse(raw) as AuditEntry[]
+      const kept = readAudit(tenant.slug).filter((entry) => !entry.example)
+      if (Array.isArray(saved) && kept.length !== saved.length) writeAudit(tenant.slug, kept, window.__ezraAuditOriginalSet)
     } catch {
-      /* blocked storage */
+      /* blocked storage or an unreadable log: left as it is */
     }
-  }, [tenant.slug, team])
+  }, [tenant.slug])
 
   React.useEffect(() => {
     patchStorage()

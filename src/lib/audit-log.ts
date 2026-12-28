@@ -6,13 +6,17 @@
    waits for a burst of edits to settle, compares the value before and after,
    and files one entry here, signed with the person who made it.
 
-   Store: `ezra:audit:<slug>`, newest first, at most MAX_ENTRIES.
+   Store: `ezra:audit:<slug>`, newest first. Only the last 30 days are kept:
+   older entries are dropped whenever the log is read or written.
    Browser-only. A real deployment would write the same entries on the server.
    ========================================================================== */
 
 export const AUDIT_EVENT = 'ezra:audit'
 export const auditKey = (slug: string) => `ezra:audit:${slug}`
 const MAX_ENTRIES = 1500
+/** How long an entry is kept. */
+export const AUDIT_RETENTION_DAYS = 30
+const withinRetention = (entry: AuditEntry) => Date.now() - new Date(entry.at).getTime() <= AUDIT_RETENTION_DAYS * 86_400_000
 const MAX_CHANGES = 30
 
 export interface AuditActor {
@@ -121,7 +125,7 @@ export function readAudit(slug: string): AuditEntry[] {
   try {
     const raw = window.localStorage.getItem(auditKey(slug))
     const parsed = raw ? (JSON.parse(raw) as unknown) : []
-    return Array.isArray(parsed) ? (parsed as AuditEntry[]) : []
+    return Array.isArray(parsed) ? (parsed as AuditEntry[]).filter(withinRetention) : []
   } catch {
     return []
   }
@@ -130,7 +134,7 @@ export function readAudit(slug: string): AuditEntry[] {
 /** Writes through `setItem` as given, so the recorder's own patch can pass the original in. */
 export function writeAudit(slug: string, entries: AuditEntry[], setItem: (key: string, value: string) => void = (k, v) => window.localStorage.setItem(k, v)) {
   try {
-    setItem(auditKey(slug), JSON.stringify(entries.slice(0, MAX_ENTRIES)))
+    setItem(auditKey(slug), JSON.stringify(entries.filter(withinRetention).slice(0, MAX_ENTRIES)))
   } catch {
     /* storage full or blocked: the entry is lost, the edit itself is not */
   }
