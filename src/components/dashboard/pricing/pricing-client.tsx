@@ -24,6 +24,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toaster'
 import { usePricing } from '@/hooks/use-pricing'
+import { QrCodesTab } from './qr-codes-tab'
 import { useBookingDefaults } from '@/hooks/use-booking-defaults'
 import { useBookingLedger } from '@/hooks/use-booking-ledger'
 import { useActivityOverrides } from '@/hooks/use-pricing-override'
@@ -61,7 +62,7 @@ export interface PricingActivity {
   basePrice: number
 }
 
-type TabKey = 'rules' | 'promos' | 'gifts'
+type TabKey = 'rules' | 'promos' | 'gifts' | 'qr'
 
 /** A seeded time slot's spots and how many are taken, for filling-up and quiet-time changes. */
 export interface SlotFill {
@@ -72,6 +73,7 @@ export interface SlotFill {
 
 export function PricingClient({
   tenantSlug,
+  tenantName,
   currency,
   activities,
   nowIso,
@@ -79,6 +81,7 @@ export function PricingClient({
   fills,
 }: {
   tenantSlug: string
+  tenantName: string
   currency: CurrencyCode
   activities: PricingActivity[]
   nowIso: string
@@ -106,6 +109,7 @@ export function PricingClient({
             { value: 'rules', label: 'Price rules', count: pricing.rules.filter((rule) => rule.active).length },
             { value: 'promos', label: 'Promo codes', count: pricing.promos.filter((promo) => promo.active).length },
             { value: 'gifts', label: 'Gift cards', count: pricing.giftCards.filter((card) => card.status === 'active').length },
+            { value: 'qr', label: 'QR codes & partners' },
           ]}
         />
         {pricing.hasEdits ? (
@@ -118,6 +122,7 @@ export function PricingClient({
       {tab === 'rules' ? <RulesTab pricing={pricing} tenantSlug={tenantSlug} activities={activities} currency={currency} nowIso={nowIso} peaks={peaks} fills={fills} /> : null}
       {tab === 'promos' ? <PromosTab pricing={pricing} activities={activities} currency={currency} todayKey={todayKey} /> : null}
       {tab === 'gifts' ? <GiftsTab pricing={pricing} currency={currency} todayKey={todayKey} liability={liability} /> : null}
+      {tab === 'qr' ? <QrCodesTab tenantSlug={tenantSlug} tenantName={tenantName} currency={currency} activities={activities} todayKey={todayKey} /> : null}
     </div>
   )
 }

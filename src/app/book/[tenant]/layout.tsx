@@ -8,6 +8,7 @@ import { StorefrontFooter } from '@/components/storefront/storefront-footer'
 import { StorefrontHeader } from '@/components/storefront/storefront-header'
 import { StorefrontBrandOverrides } from '@/components/storefront/storefront-brand'
 import { SignupPopup } from '@/components/storefront/storefront-marketing'
+import { QrVisit } from '@/components/storefront/qr-visit'
 import { brandTokenCss } from '@/lib/brand-colors'
 
 /* ==========================================================================
@@ -121,6 +122,7 @@ export default async function StorefrontLayout({
 
       <StorefrontFooter tenant={tenant} />
       <SignupPopup tenant={tenant} />
+      <QrVisit tenantSlug={tenant.slug} />
     </div>
   )
 }

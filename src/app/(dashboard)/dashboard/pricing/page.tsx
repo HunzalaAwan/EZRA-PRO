@@ -9,7 +9,7 @@ import { addDays } from '@/lib/utils'
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: 'Price rules, promo codes and gift cards.',
+  description: 'Price rules, promo codes, gift cards, and QR codes for partners.',
 }
 
 export default async function PricingPage() {
@@ -34,9 +34,9 @@ export default async function PricingPage() {
       <PageHeader
         className="mb-0"
         title="Pricing"
-        description="Rules that move the price, promo codes and gift cards. The storefront, checkout and the walk-in screen use them straight away."
+        description="Rules that move the price, promo codes, gift cards, and QR codes that track bookings from partners. The storefront, checkout and the walk-in screen use them straight away."
       />
-      <PricingClient tenantSlug={tenant.slug} currency={tenant.currency} activities={activities} nowIso={NOW_ISO} peaks={peaks} fills={fills} />
+      <PricingClient tenantSlug={tenant.slug} tenantName={tenant.name} currency={tenant.currency} activities={activities} nowIso={NOW_ISO} peaks={peaks} fills={fills} />
     </div>
   )
 }

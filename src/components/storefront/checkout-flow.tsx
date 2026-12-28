@@ -79,6 +79,7 @@ import { CheckoutOptIn, useCheckoutOptIn } from '@/components/storefront/storefr
 import type { RentalMode } from '@/lib/activity-kinds'
 import { usePricing } from '@/hooks/use-pricing'
 import { recordBooking, seatDeltas, withLedger } from '@/lib/booking-ledger'
+import { creditQrBooking } from '@/lib/qr-codes'
 import { useBookingLedger } from '@/hooks/use-booking-ledger'
 import { useScheduledDays } from '@/hooks/use-scheduled-days'
 import { depositLabel, hoursLabel, paymentOf, splitPayment } from '@/lib/booking-policy'
@@ -758,6 +759,7 @@ export function CheckoutFlow({
           createdAt: nowIso ?? new Date().toISOString().slice(0, 19),
         },
       ])
+      creditQrBooking(tenant.slug, { reference, activityName: activity.name, party: shared ? Math.max(1, quote.seats) : Math.max(1, quote.party), total: displayQuote.total, at: nowIso ?? new Date().toISOString().slice(0, 19) })
       setRideBooked(details)
       optIn.record(guest.email, guest.phone)
       pricing.recordRedemption(promoOff > 0 ? promo?.code : undefined, giftOff > 0 && card ? { code: card.code, amount: giftOff } : undefined)
@@ -795,6 +797,8 @@ export function CheckoutFlow({
         createdAt: nowIso ?? new Date().toISOString().slice(0, 19),
       })),
     )
+    // Opened from a partner's QR code in the last 30 days: credit the booking to it.
+    creditQrBooking(tenant.slug, { reference, activityName: activity.name, party: Math.max(1, quote.party), total: displayQuote.total, at: nowIso ?? new Date().toISOString().slice(0, 19) })
     optIn.record(guest.email, guest.phone)
     pricing.recordRedemption(promoOff > 0 ? promo?.code : undefined, giftOff > 0 && card ? { code: card.code, amount: giftOff } : undefined)
     setConfirmed(true)
