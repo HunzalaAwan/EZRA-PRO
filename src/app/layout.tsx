@@ -1,55 +1,66 @@
 import type { Metadata, Viewport } from 'next'
-import { Figtree, Geist, Instrument_Serif, Inter, Poppins, Sora } from 'next/font/google'
+import localFont from 'next/font/local'
 import { ThemeProvider, themeInitScript } from '@/components/providers/theme-provider'
 import { Toaster } from '@/components/ui/toaster'
 import './globals.css'
 
-const inter = Inter({
-  subsets: ['latin'],
+/*
+ * Fonts are served from the repo (src/app/fonts, Latin subset) instead of
+ * being fetched from Google Fonts at build time, so a slow or failed request
+ * to Google can no longer break the build.
+ */
+
+const inter = localFont({
+  src: './fonts/inter.woff2',
+  weight: '100 900',
   variable: '--font-inter',
   display: 'swap',
 })
 
-/** The marketing site's one grotesque, for headings and body alike. */
 /** The dashboard's text face: rounded, open and soft at small sizes. */
-const figtree = Figtree({
-  subsets: ['latin'],
+const figtree = localFont({
+  src: './fonts/figtree.woff2',
+  weight: '300 900',
   variable: '--font-figtree',
   display: 'swap',
 })
 
 /** The dashboard sidebar's face. */
-const poppins = Poppins({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/poppins-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/poppins-600.woff2', weight: '600', style: 'normal' },
+  ],
   variable: '--font-poppins',
   display: 'swap',
 })
 
-const geist = Geist({
-  subsets: ['latin'],
+const geist = localFont({
+  src: './fonts/geist.woff2',
+  weight: '100 900',
   variable: '--font-geist',
   display: 'swap',
 })
 
-const sora = Sora({
-  subsets: ['latin'],
+const sora = localFont({
+  src: './fonts/sora.woff2',
+  weight: '100 800',
   variable: '--font-sora',
   display: 'swap',
-  // 800 is never used; every display heading is 600 (base CSS) or 700.
-  weight: ['400', '500', '600', '700'],
 })
 
 /**
  * One editorial voice for the marketing site — pull quotes and a single
  * italic word in a headline. Loaded in its two real styles only.
  */
-const instrumentSerif = Instrument_Serif({
-  subsets: ['latin'],
+const instrumentSerif = localFont({
+  src: [
+    { path: './fonts/instrument-serif.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/instrument-serif-italic.woff2', weight: '400', style: 'italic' },
+  ],
   variable: '--font-instrument-serif',
   display: 'swap',
-  weight: '400',
-  style: ['normal', 'italic'],
 })
 
 export const metadata: Metadata = {
