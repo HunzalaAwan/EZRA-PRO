@@ -13,6 +13,7 @@ import {
   CreditCard,
   FileSignature,
   Globe,
+  History,
   MapPin,
   MessagesSquare,
   Phone,
@@ -118,6 +119,12 @@ export const SETTINGS_NAV: SettingsNavItem[] = [
     label: 'Billing',
     description: 'The 4% fee, what it came to, and statements',
     icon: ReceiptText,
+  },
+  {
+    href: '/dashboard/settings/activity-log',
+    label: 'Activity log',
+    description: 'Who changed what, and when',
+    icon: History,
   },
 ]
 

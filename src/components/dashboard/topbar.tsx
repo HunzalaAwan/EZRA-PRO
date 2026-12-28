@@ -51,6 +51,7 @@ NAV_LABEL_BY_HREF['/dashboard/settings/forms'] = 'Forms'
 const EXTRA_SEGMENT_LABEL: Record<string, string> = {
   domains: 'Domains & email',
   phone: 'Phone number',
+  'activity-log': 'Activity log',
   automations: 'Automations',
   campaigns: 'Campaigns',
   audiences: 'Audiences',

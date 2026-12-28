@@ -5,11 +5,14 @@ import { CommandPalette, CommandPaletteProvider } from '@/components/dashboard/c
 import { Sidebar, type NavCounts } from '@/components/dashboard/sidebar'
 import { Topbar } from '@/components/dashboard/topbar'
 import { WorkspaceProvider } from '@/components/dashboard/workspace-provider'
+import { AuditRecorder } from '@/components/dashboard/audit-recorder'
+import { CURRENT_USER, usersByTenant } from '@/lib/demo-core'
+import type { AuditActor } from '@/lib/audit-log'
 import { countOpenAbandoned } from '@/lib/data/abandoned'
 import { BOOKINGS, NOW, getDeparturesForDay, getNotifications } from '@/lib/demo'
 import { getHospitalityCounts } from '@/lib/hospitality'
 import { getWorkspaceTenant } from '@/lib/workspace'
-import type { Tenant } from '@/types'
+import type { Tenant, User } from '@/types'
 import { countOpenThreads } from '@/lib/inbox'
 import { getWorkspaceProfile } from '@/lib/workspace-profile'
 
@@ -54,15 +57,26 @@ function computeNavCounts(tenant: Tenant): NavCounts {
  * `<Toaster />` is intentionally NOT mounted here — the root layout already
  * mounts it, and Sonner renders every toast once per mounted Toaster.
  */
+const actorOf = (user: User): AuditActor => ({ id: user.id, name: user.name, title: user.title, role: user.role, avatarUrl: user.avatarUrl })
+
+/** Who is signed in to this workspace (the demo signs everyone in as its owner), and the team, for the activity log. */
+function auditPeople(tenant: Tenant): { actor: AuditActor; team: AuditActor[] } {
+  const members = (usersByTenant.get(tenant.id) ?? []).filter((user) => user.status === 'active')
+  const me = members.find((user) => user.role === 'owner') ?? members[0] ?? CURRENT_USER
+  return { actor: actorOf(me), team: [me, ...members.filter((user) => user.id !== me.id)].map(actorOf) }
+}
+
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const tenant = await getWorkspaceTenant()
   const navCounts = computeNavCounts(tenant)
   const notifications = getNotifications(tenant.id)
+  const people = auditPeople(tenant)
 
   return (
     <WorkspaceProvider tenant={tenant}>
     <CommandPaletteProvider>
       <RouteLoadingBar />
+      <AuditRecorder actor={people.actor} team={people.team} />
 
       <a
         href="#dashboard-content"

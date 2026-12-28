@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import {
   BadgeCheck,
   Crown,
@@ -374,9 +375,11 @@ function RowMenu({
           <KeyRound />
           Reset password
         </DropdownMenuItem>
-        <DropdownMenuItem>
-          <ShieldCheck />
-          View audit log
+        <DropdownMenuItem asChild>
+          <Link href={`/dashboard/settings/activity-log?person=${encodeURIComponent(member.id)}`}>
+            <ShieldCheck />
+            View activity log
+          </Link>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
