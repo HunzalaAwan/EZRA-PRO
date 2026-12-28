@@ -78,7 +78,24 @@ export interface BookingChange {
   pickupFor?: string
   /** What a dearer pickup point added, minor units; paid with the balance. */
   pickupExtra?: number
+  /** Moved to another activity: the one it is on now. */
+  activityId?: string
+  /** The tickets priced again on a reschedule, and what that did to the money. */
+  repriced?: RepricedTickets
   history: ChangeEvent[]
+}
+
+/** How a rescheduled booking's tickets were priced. */
+export interface RepricedTickets {
+  /** day: the new day's price. kept: what the guest paid per ticket. custom: a price the team set. */
+  mode: 'day' | 'kept' | 'custom'
+  lines: { tierId: string; label: string; quantity: number; unitPrice: number }[]
+  /** The tickets together, minor units. */
+  tickets: number
+  /** The booking's new total: the new tickets with its add-ons, fees and taxes as booked. */
+  total: number
+  /** Paid back to the card when the move came out cheaper than what was paid. */
+  refunded: number
 }
 
 export interface LedgerStore {

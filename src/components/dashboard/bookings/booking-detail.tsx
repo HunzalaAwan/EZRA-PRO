@@ -3,6 +3,7 @@
 import * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
 import { useBookingDefaults } from '@/hooks/use-booking-defaults'
@@ -42,7 +43,7 @@ import {
 } from 'lucide-react'
 
 import type { BookingLineItem, Payment, User } from '@/types'
-import { CHANNEL_LABELS, CURRENT_TENANT, NOW, getActivitiesByTenant, getPickupZonesByTenant, getUsersByTenant, tenantById } from '@/lib/demo-core'
+import { CHANNEL_LABELS, CURRENT_TENANT, NOW, getActivitiesByTenant, getActivityById, getPickupZonesByTenant, getUsersByTenant, tenantById } from '@/lib/demo-core'
 import { retimed, transportLines, transportOf } from '@/lib/transport'
 import { buildMessageLog, groupOf, manageLink } from '@/lib/messaging'
 import { useMessageTemplates } from '@/hooks/use-message-templates'
@@ -225,6 +226,7 @@ export function BookingDetailContent({
   const [cancelOpen, setCancelOpen] = React.useState(false)
   const [composeOpen, setComposeOpen] = React.useState(false)
   const [changeOpen, setChangeOpen] = React.useState(false)
+  const router = useRouter()
   const tenant = tenantById.get(detail?.booking.tenantId ?? '') ?? CURRENT_TENANT
   // Moves, guest-count changes and cancellations, by the team or by the guest.
   const ledger = useBookingLedger(tenant.slug)
@@ -257,10 +259,28 @@ export function BookingDetailContent({
     )
   }
 
-  const { booking: seeded, activity, customer, departure: bookedDeparture, payments } = detail
+  const { booking: seeded, activity: bookedActivity, customer, departure: bookedDeparture, payments } = detail
   const change = ledger.changes[seeded.reference]
+  // Rescheduled onto another activity: show the one it is on now.
+  const activity = (change?.activityId ? getActivityById(change.activityId) : undefined) ?? bookedActivity
+  // Rescheduled with its tickets priced again: the new tickets and total, and any refund the move gave.
+  const repriced = change?.repriced
+  const repricedFields = repriced
+    ? (() => {
+        const others = seeded.lineItems.filter((item) => item.kind !== 'ticket')
+        const tickets = repriced.lines.map((line, index) => ({ id: `repriced_${index}`, label: line.label, tierId: line.tierId, kind: 'ticket' as const, quantity: line.quantity, unitPrice: line.unitPrice, total: line.unitPrice * line.quantity }))
+        const oldTickets = seeded.lineItems.filter((item) => item.kind === 'ticket').reduce((sum, item) => sum + item.total, 0)
+        return {
+          lineItems: [...tickets, ...others],
+          subtotal: seeded.subtotal - oldTickets + repriced.tickets,
+          total: repriced.total,
+          amountPaid: seeded.amountPaid - repriced.refunded,
+          ...(repriced.refunded > 0 ? { refundAmount: (seeded.refundAmount ?? 0) + repriced.refunded } : {}),
+        }
+      })()
+    : {}
   const booking = change
-    ? { ...seeded, partySize: change.party ?? seeded.partySize, status: change.cancelled ? ('cancelled' as const) : seeded.status, ...(change.cancelled ? { refundAmount: change.refund ?? 0 } : {}) }
+    ? { ...seeded, ...repricedFields, partySize: change.party ?? seeded.partySize, status: change.cancelled ? ('cancelled' as const) : seeded.status, ...(change.cancelled ? { refundAmount: change.refund ?? 0 } : {}) }
     : seeded
   const lengthMinutes = Math.round((new Date(bookedDeparture.endsAt).getTime() - new Date(bookedDeparture.startsAt).getTime()) / 60_000)
   const departure = change?.movedTo
@@ -457,7 +477,8 @@ export function BookingDetailContent({
       toast.success('Confirmation resent', {
         description: `${booking.reference} sent to ${customer.email}.`,
       }),
-    modify: () => setChangeOpen(true),
+    // Moving to another time, activity or price has its own page; a ride keeps the quick dialog.
+    modify: () => (activity.kind === 'transfer' ? setChangeOpen(true) : router.push(`/dashboard/bookings/${seeded.id}/reschedule`)),
     refund: (result: RefundResult) =>
       toast.success(
         `Refund of ${formatCurrency(result.refunds.reduce((sum, r) => sum + r.amount, 0), currency)} queued`,
