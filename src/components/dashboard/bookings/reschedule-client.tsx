@@ -18,6 +18,7 @@ import { useActivityOverrides } from '@/hooks/use-pricing-override'
 import { usePricing } from '@/hooks/use-pricing'
 import { applyPricingOverride } from '@/lib/activity-overrides'
 import { changeBooking, type RepricedTickets } from '@/lib/booking-ledger'
+import { changesOf } from '@/lib/booking-policy'
 import { priceBooking, unitPrice, type PriceContext } from '@/lib/price-engine'
 import { cn, currencySymbol, formatCurrency, formatDateLong, formatTime } from '@/lib/utils'
 import type { Activity, Booking } from '@/types'
@@ -216,7 +217,9 @@ export function RescheduleClient({
   const tickets = mode === 'day' ? dayTickets : lines.reduce((sum, tier) => sum + perTicket(tier.id, tier.label) * (qty[tier.id] ?? 0), 0)
 
   const moved = picked !== current.departureId
-  const fee = moved && chargeFee ? activity.changes.rescheduleFee : 0
+  // The activity's move fee, with the defaults filled in as everywhere else.
+  const moveFee = changesOf(activity).rescheduleFee
+  const fee = moved && chargeFee ? moveFee : 0
   const newTotal = Math.max(0, otherCharges + tickets + fee)
   const difference = newTotal - paid
   const bookedHeadcount = (change?.repriced?.lines.map((line) => line.quantity) ?? bookedTickets.map((item) => item.quantity)).reduce((sum, count) => sum + count, 0)
@@ -508,7 +511,7 @@ export function RescheduleClient({
             <div>
               <h3 className="text-sm font-semibold text-foreground">4 · Price for this booking</h3>
               <p className="mt-0.5 text-xs text-subtle">Only this booking changes. The activity&rsquo;s prices for everyone else stay as they are.</p>
-              <Segmented
+              <Segmented<PriceMode>
                 className="mt-3 w-full"
                 label="Price for this booking"
                 size="sm"
@@ -603,11 +606,11 @@ export function RescheduleClient({
             </div>
 
             <div className="flex flex-col gap-2">
-              {moved && activity.changes.rescheduleFee > 0 ? (
+              {moved && moveFee > 0 ? (
                 <label className="flex items-start justify-between gap-3 rounded-xl border border-line px-3.5 py-2.5">
                   <span>
                     <span className="block text-sm font-medium">Charge the move fee</span>
-                    <span className="block text-xs text-subtle">{money(activity.changes.rescheduleFee)}, as the activity&rsquo;s rules say. Leave off when the move is your call.</span>
+                    <span className="block text-xs text-subtle">{money(moveFee)}, as the activity&rsquo;s rules say. Leave off when the move is your call.</span>
                   </span>
                   <Switch checked={chargeFee} onCheckedChange={setChargeFee} aria-label="Charge the move fee" />
                 </label>

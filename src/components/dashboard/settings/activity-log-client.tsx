@@ -72,7 +72,7 @@ function dayHeading(key: string): string {
   if (key === dayKey(yesterday)) return 'Yesterday'
   const [y, m, d] = key.split('-').map(Number)
   const date = new Date(y!, m! - 1, d!)
-  return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...(y !== today.getFullYear() ? { year: 'numeric' } : {}) })
+  return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...(y !== today.getFullYear() ? { year: 'numeric' as const } : {}) })
 }
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -237,7 +237,7 @@ export function ActivityLogClient({ tenant, team, initialPerson }: { tenant: Ten
                   ))}
                 </SelectContent>
               </Select>
-              <Segmented
+              <Segmented<Period>
                 label="Period"
                 size="sm"
                 value={period}
