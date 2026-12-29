@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/components/ui/toaster'
-import { PAPER_SIZES, POSTER_ACCENTS, POSTER_H, POSTER_TEMPLATES, POSTER_W, escapeXml, qrMatrix, type PaperSize, type PosterInput } from '@/lib/qr-posters'
+import { ALL_POSTER_TEMPLATES, guessNiche } from '@/lib/qr-poster-designs'
+import { PAPER_SIZES, POSTER_ACCENTS, POSTER_H, POSTER_NICHES, POSTER_W, escapeXml, qrMatrix, type PaperSize, type PosterInput, type PosterNiche, type PosterTemplate } from '@/lib/qr-posters'
 import { cn } from '@/lib/utils'
 
 /* ==========================================================================
@@ -98,8 +99,16 @@ function printPoster(svg: string, title: string, paper: PaperSize) {
   popup.document.close()
 }
 
+/** Inline SVGs share the page's ids: give each drawing its own, so every poster keeps its own gradients. */
+function scopeIds(markup: string, scope: string): string {
+  return markup.replace(/id="([^"]+)"/g, `id="${scope}-$1"`).replace(/url\(#([^)]+)\)/g, `url(#${scope}-$1)`)
+}
+
+type NicheFilter = 'all' | PosterNiche
+
 export function PosterStudio({ subject, onClose }: { subject: PosterSubject | null; onClose: () => void }) {
-  const [templateId, setTemplateId] = React.useState(POSTER_TEMPLATES[0]!.id)
+  const [templateId, setTemplateId] = React.useState(ALL_POSTER_TEMPLATES[0]!.id)
+  const [niche, setNiche] = React.useState<NicheFilter>('all')
   const [words, setWords] = React.useState(() => (subject ? defaults(subject) : { headline: '', subline: '', offer: '', footer: '' }))
   const [accent, setAccent] = React.useState<string | null>(null)
   const [showFooter, setShowFooter] = React.useState(true)
@@ -111,27 +120,43 @@ export function PosterStudio({ subject, onClose }: { subject: PosterSubject | nu
     if (!subject) return
     setWords(defaults(subject))
     setAccent(null)
+    // Start on designs for what the code opens, when that is clear.
+    const guess = guessNiche(`${subject.activity ?? ''} ${subject.label} ${subject.business}`)
+    setNiche(guess ?? 'all')
+    const first = guess ? ALL_POSTER_TEMPLATES.find((entry) => entry.niches.includes(guess)) : undefined
+    if (first) setTemplateId(first.id)
   }, [subject])
 
   const matrix = React.useMemo(() => (subject ? qrMatrix(subject.link) : null), [subject])
-  const template = POSTER_TEMPLATES.find((entry) => entry.id === templateId) ?? POSTER_TEMPLATES[0]!
+  const template = ALL_POSTER_TEMPLATES.find((entry) => entry.id === templateId) ?? ALL_POSTER_TEMPLATES[0]!
 
   const inputFor = React.useCallback(
-    (forTemplate: (typeof POSTER_TEMPLATES)[number], useAccent: string | null): PosterInput => ({
+    (forTemplate: PosterTemplate, useAccent: string | null, useWords: typeof words): PosterInput => ({
       business: subject?.business ?? '',
-      headline: words.headline.trim() || 'Scan to book',
-      subline: words.subline.trim(),
-      offer: words.offer.trim() || undefined,
-      footer: showFooter ? words.footer.trim() || undefined : undefined,
+      headline: useWords.headline.trim() || 'Scan to book',
+      subline: useWords.subline.trim(),
+      offer: useWords.offer.trim() || undefined,
+      footer: showFooter ? useWords.footer.trim() || undefined : undefined,
       code: showCode ? subject?.code : undefined,
       accent: useAccent ?? forTemplate.accent,
     }),
-    [subject, words, showFooter, showCode],
+    [subject, showFooter, showCode],
   )
 
-  const poster = React.useMemo(() => (matrix ? template.render(inputFor(template, accent), matrix) : ''), [matrix, template, inputFor, accent])
-  // The picker shows every design with the same words, each in its own colours.
-  const thumbs = React.useMemo(() => (matrix ? POSTER_TEMPLATES.map((entry) => ({ id: entry.id, svg: entry.render(inputFor(entry, null), matrix) })) : []), [matrix, inputFor])
+  const poster = React.useMemo(() => (matrix ? template.render(inputFor(template, accent, words), matrix) : ''), [matrix, template, inputFor, accent, words])
+  // The picker shows the designs in view with the same words, each in its own colours.
+  // It follows the typing a beat behind, so the big preview stays quick.
+  const lazyWords = React.useDeferredValue(words)
+  const shown = React.useMemo(() => (niche === 'all' ? ALL_POSTER_TEMPLATES : ALL_POSTER_TEMPLATES.filter((entry) => entry.niches.includes(niche))), [niche])
+  const thumbs = React.useMemo(
+    () => (matrix ? new Map(shown.map((entry) => [entry.id, scopeIds(entry.render(inputFor(entry, null, lazyWords), matrix), `t-${entry.id}`)])) : new Map<string, string>()),
+    [matrix, shown, inputFor, lazyWords],
+  )
+  const counts = React.useMemo(() => {
+    const tally = new Map<PosterNiche, number>()
+    for (const entry of ALL_POSTER_TEMPLATES) for (const value of entry.niches) tally.set(value, (tally.get(value) ?? 0) + 1)
+    return tally
+  }, [])
 
   if (!subject) return null
   const set = (patch: Partial<typeof words>) => setWords((current) => ({ ...current, ...patch }))
@@ -145,15 +170,38 @@ export function PosterStudio({ subject, onClose }: { subject: PosterSubject | nu
           <DialogTitle>Print a poster for {subject.label}</DialogTitle>
           <DialogDescription>Pick a design, make the words yours and print it. Every scan of it is counted for this code.</DialogDescription>
         </DialogHeader>
-        <DialogBody className="min-h-0 flex-1 overflow-y-auto p-0">
-          <div className="grid min-h-full content-lg:grid-cols-[15rem_minmax(0,1fr)_20rem]">
+        <DialogBody className="min-h-0 flex-1 overflow-y-auto p-0 content-lg:overflow-hidden">
+          <div className="grid min-h-full content-lg:h-full content-lg:grid-cols-[17rem_minmax(0,1fr)_20rem]">
             {/* Designs */}
-            <aside aria-label="Designs" className="border-b border-line-subtle p-4 content-lg:border-r content-lg:border-b-0">
-              <p className="mb-3 text-xs font-semibold tracking-wide text-subtle uppercase">{POSTER_TEMPLATES.length} designs</p>
-              <ul className="grid list-none grid-cols-4 gap-3 p-0 sm:grid-cols-8 content-lg:grid-cols-2">
-                {POSTER_TEMPLATES.map((entry) => {
+            <aside aria-label="Designs" className="border-b border-line-subtle p-4 content-lg:overflow-y-auto content-lg:border-r content-lg:border-b-0">
+              <p className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+                {shown.length} {shown.length === 1 ? 'design' : 'designs'}
+                {niche === 'all' ? null : <span className="font-normal normal-case tracking-normal"> of {ALL_POSTER_TEMPLATES.length}</span>}
+              </p>
+              <div role="group" aria-label="Show designs for" className="mb-4 flex flex-wrap gap-1.5">
+                {[{ value: 'all' as NicheFilter, label: 'All', count: ALL_POSTER_TEMPLATES.length }, ...POSTER_NICHES.map((entry) => ({ value: entry.value as NicheFilter, label: entry.label, count: counts.get(entry.value) ?? 0 }))].map((chip) => {
+                  const on = chip.value === niche
+                  return (
+                    <button
+                      key={chip.value}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setNiche(chip.value)}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors',
+                        on ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-foreground',
+                      )}
+                    >
+                      {chip.label}
+                      <span className={cn('tabular-nums', on ? 'text-white/75' : 'text-faint')}>{chip.count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <ul className="grid list-none grid-cols-3 gap-3 p-0 sm:grid-cols-6 content-lg:grid-cols-2">
+                {shown.map((entry) => {
                   const on = entry.id === templateId
-                  const thumb = thumbs.find((item) => item.id === entry.id)
+                  const thumb = thumbs.get(entry.id)
                   return (
                     <li key={entry.id}>
                       <button
@@ -170,7 +218,7 @@ export function PosterStudio({ subject, onClose }: { subject: PosterSubject | nu
                             'relative block overflow-hidden rounded-lg border bg-white shadow-sm transition-all [&_svg]:block [&_svg]:h-auto [&_svg]:w-full',
                             on ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-surface' : 'border-line group-hover:-translate-y-0.5 group-hover:shadow-md',
                           )}
-                          dangerouslySetInnerHTML={{ __html: thumb?.svg ?? '' }}
+                          dangerouslySetInnerHTML={{ __html: thumb ?? '' }}
                         />
                         <span className={cn('flex items-center gap-1 truncate text-xs', on ? 'font-semibold text-foreground' : 'text-muted')}>
                           {on ? <Check className="size-3 shrink-0 text-primary" aria-hidden="true" /> : null}
@@ -184,10 +232,10 @@ export function PosterStudio({ subject, onClose }: { subject: PosterSubject | nu
             </aside>
 
             {/* Preview */}
-            <section aria-label="Preview" className="flex flex-col items-center justify-center gap-3 bg-surface-sunken/60 p-5 sm:p-8">
+            <section aria-label="Preview" className="flex flex-col items-center justify-center gap-3 bg-surface-sunken/60 p-5 sm:p-8 content-lg:overflow-y-auto">
               <div
                 className="w-full max-w-[26rem] overflow-hidden rounded-md bg-white shadow-2xl shadow-black/20 ring-1 ring-black/5 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full"
-                dangerouslySetInnerHTML={{ __html: poster }}
+                dangerouslySetInnerHTML={{ __html: scopeIds(poster, 'preview') }}
               />
               <p className="text-center text-xs text-subtle">
                 <span className="font-medium text-foreground">{template.name}</span> · {template.description}
@@ -195,7 +243,7 @@ export function PosterStudio({ subject, onClose }: { subject: PosterSubject | nu
             </section>
 
             {/* Controls */}
-            <aside aria-label="Make it yours" className="flex flex-col gap-4 border-t border-line-subtle p-4 content-lg:border-t-0 content-lg:border-l">
+            <aside aria-label="Make it yours" className="flex flex-col gap-4 border-t border-line-subtle p-4 content-lg:overflow-y-auto content-lg:border-t-0 content-lg:border-l">
               <Field label="Headline">
                 {(control) => <Input {...control} value={words.headline} maxLength={70} onChange={(event) => set({ headline: event.target.value })} />}
               </Field>

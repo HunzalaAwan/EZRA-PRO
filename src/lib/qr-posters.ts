@@ -45,15 +45,15 @@ export function qrMatrix(value: string): QrMatrix {
    Drawing helpers
    -------------------------------------------------------------------------- */
 
-const SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
-const SERIF = "Georgia, 'Times New Roman', serif"
-const MONO = "'SFMono-Regular', Menlo, Consolas, monospace"
+export const SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
+export const SERIF = "Georgia, 'Times New Roman', serif"
+export const MONO = "'SFMono-Regular', Menlo, Consolas, monospace"
 
 export const escapeXml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char] ?? char)
 
 /** Words into lines of at most `max` characters. */
-function wrap(text: string, max: number): string[] {
+export function wrap(text: string, max: number): string[] {
   const out: string[] = []
   let line = ''
   for (const word of text.trim().split(/\s+/).filter(Boolean)) {
@@ -69,7 +69,7 @@ function wrap(text: string, max: number): string[] {
 }
 
 /** The biggest size, from `size` down to `min`, at which the text fits `width` in `maxLines` lines. */
-function fit(text: string, width: number, size: number, maxLines: number, min = 18, ratio = 0.54): { size: number; lines: string[] } {
+export function fit(text: string, width: number, size: number, maxLines: number, min = 18, ratio = 0.54): { size: number; lines: string[] } {
   let current = size
   while (current > min) {
     const lines = wrap(text, Math.max(4, Math.floor(width / (current * ratio))))
@@ -80,7 +80,7 @@ function fit(text: string, width: number, size: number, maxLines: number, min = 
   return { size: min, lines: lines.slice(0, maxLines) }
 }
 
-interface TextStyle {
+export interface TextStyle {
   size: number
   weight?: number | string
   fill?: string
@@ -92,18 +92,18 @@ interface TextStyle {
   upper?: boolean
 }
 
-function text(x: number, y: number, value: string, style: TextStyle): string {
+export function text(x: number, y: number, value: string, style: TextStyle): string {
   const body = escapeXml(style.upper ? value.toUpperCase() : value)
   return `<text x="${x}" y="${y}" font-family="${style.family ?? SANS}" font-size="${style.size}" font-weight="${style.weight ?? 400}" fill="${style.fill ?? '#0b0b12'}" text-anchor="${style.anchor ?? 'start'}"${style.spacing ? ` letter-spacing="${style.spacing}"` : ''}${style.italic ? ' font-style="italic"' : ''}${style.opacity !== undefined ? ` opacity="${style.opacity}"` : ''}>${body}</text>`
 }
 
 /** Lines stacked from a first baseline, `lead` apart. */
-function lines(x: number, y: number, list: string[], lead: number, style: TextStyle): string {
+export function lines(x: number, y: number, list: string[], lead: number, style: TextStyle): string {
   return list.map((line, index) => text(x, y + index * lead, line, style)).join('')
 }
 
 /** A pill badge centred on x (or starting at x), for an offer. */
-function pill(x: number, y: number, value: string, fill: string, ink: string, anchor: 'middle' | 'start' = 'middle', size = 17): string {
+export function pill(x: number, y: number, value: string, fill: string, ink: string, anchor: 'middle' | 'start' = 'middle', size = 17): string {
   const width = Math.round(value.length * size * 0.56 + 36)
   const left = anchor === 'middle' ? x - width / 2 : x
   return `<rect x="${left}" y="${y - size - 6}" width="${width}" height="${size + 20}" rx="${(size + 20) / 2}" fill="${fill}"/>${text(left + width / 2, y + 2, value, { size, weight: 700, fill: ink, anchor: 'middle' })}`
@@ -116,7 +116,7 @@ const inFinder = (row: number, col: number, count: number) =>
  * The code at (x, y), `size` wide. `square` is the classic look; `dots`
  * draws round modules with rounded corner squares, which still scans.
  */
-function qr(m: QrMatrix, x: number, y: number, size: number, options: { fg?: string; style?: 'square' | 'dots' } = {}): string {
+export function qr(m: QrMatrix, x: number, y: number, size: number, options: { fg?: string; style?: 'square' | 'dots' } = {}): string {
   const fg = options.fg ?? '#0b0b12'
   const style = options.style ?? 'square'
   const unit = size / m.count
@@ -149,7 +149,7 @@ function qr(m: QrMatrix, x: number, y: number, size: number, options: { fg?: str
 }
 
 /** A white card with the code inside, `pad` of white round it. */
-function qrCard(m: QrMatrix, x: number, y: number, size: number, options: { radius?: number; pad?: number; fg?: string; style?: 'square' | 'dots'; shadow?: boolean; fill?: string } = {}): string {
+export function qrCard(m: QrMatrix, x: number, y: number, size: number, options: { radius?: number; pad?: number; fg?: string; style?: 'square' | 'dots'; shadow?: boolean; fill?: string } = {}): string {
   const pad = options.pad ?? Math.round(size * 0.08)
   const shadow = options.shadow ? ' filter="url(#shadow)"' : ''
   return `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${options.radius ?? 24}" fill="${options.fill ?? '#ffffff'}"${shadow}/>${qr(m, x + pad, y + pad, size - pad * 2, { fg: options.fg, style: options.style })}`
@@ -157,7 +157,7 @@ function qrCard(m: QrMatrix, x: number, y: number, size: number, options: { radi
 
 const SHADOW = `<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity="0.22"/></filter>`
 
-function svg(body: string, defs = ''): string {
+export function svg(body: string, defs = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${POSTER_W} ${POSTER_H}" width="${POSTER_W}" height="${POSTER_H}"><defs>${SHADOW}${defs}</defs>${body}</svg>`
 }
 
@@ -180,10 +180,30 @@ export interface PosterTemplate {
   /** One line on where it works best. */
   description: string
   accent: string
+  /** The kinds of business it suits; the studio filters by them. */
+  niches: PosterNiche[]
   render: (input: PosterInput, m: QrMatrix) => string
 }
 
-const CENTER = POSTER_W / 2
+export type PosterNiche = 'generic' | 'adventure' | 'rentals' | 'cars' | 'bikes' | 'boats' | 'watersports' | 'fishing' | 'parties' | 'tours' | 'camping' | 'snow' | 'wellness'
+
+export const POSTER_NICHES: { value: PosterNiche; label: string }[] = [
+  { value: 'generic', label: 'Any business' },
+  { value: 'adventure', label: 'Adventure' },
+  { value: 'rentals', label: 'Rentals' },
+  { value: 'cars', label: 'Cars & off-road' },
+  { value: 'bikes', label: 'Bikes & scooters' },
+  { value: 'boats', label: 'Boats & charters' },
+  { value: 'watersports', label: 'Watersports' },
+  { value: 'fishing', label: 'Fishing' },
+  { value: 'parties', label: 'Parties & nightlife' },
+  { value: 'tours', label: 'Tours & attractions' },
+  { value: 'camping', label: 'Camping & outdoors' },
+  { value: 'snow', label: 'Snow' },
+  { value: 'wellness', label: 'Wellness' },
+]
+
+export const CENTER = POSTER_W / 2
 
 export const POSTER_TEMPLATES: PosterTemplate[] = [
   {
@@ -191,6 +211,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Retro sunset',
     description: 'Warm and loud: beach bars, surf shops, hotel pools.',
     accent: '#ff4f81',
+    niches: ['watersports', 'parties'],
     render: (input, m) => {
       const head = fit(input.headline, 500, 52, 2, 30)
       const sun = `<circle cx="${CENTER}" cy="225" r="140" fill="#ffd66b"/>` +
@@ -216,6 +237,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Deep ocean',
     description: 'Calm and premium: harbours, dive shops, boat tours.',
     accent: '#0ea5b7',
+    niches: ['boats', 'watersports'],
     render: (input, m) => {
       const head = fit(input.headline, 500, 60, 3, 32)
       const sub = wrap(input.subline, 46).slice(0, 2)
@@ -247,6 +269,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Clean minimal',
     description: 'Quiet and smart: hotel reception, spas, offices.',
     accent: '#111111',
+    niches: ['generic', 'wellness'],
     render: (input, m) => {
       const head = fit(input.headline, 470, 54, 3, 28)
       const headY = 190
@@ -271,6 +294,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Bold block',
     description: 'Big and graphic: noticeboards, shop windows, street signs.',
     accent: '#ffcc00',
+    niches: ['generic', 'rentals'],
     render: (input, m) => {
       const head = fit(input.headline, 250, 30, 4, 18)
       const ink = '#111111'
@@ -292,6 +316,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Tropical night',
     description: 'Neon after dark: night tours, rooftop bars, resorts.',
     accent: '#39f3bb',
+    niches: ['parties'],
     render: (input, m) => {
       const head = fit(input.headline, 480, 50, 2, 28)
       const leaf = (x: number, y: number, rotate: number, scale: number, fill: string) =>
@@ -321,6 +346,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Editorial',
     description: 'Magazine style: boutique hotels, cafés, galleries.',
     accent: '#b4532a',
+    niches: ['generic', 'tours'],
     render: (input, m) => {
       const ink = '#1d1a16'
       const head = fit(input.headline, 500, 54, 3, 28, 0.5)
@@ -352,6 +378,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Golden ticket',
     description: 'A giant admission ticket: events, attractions, tour desks.',
     accent: '#f5b301',
+    niches: ['tours', 'parties'],
     render: (input, m) => {
       const ink = '#141414'
       const head = fit(input.headline, 420, 44, 3, 24)
@@ -382,6 +409,7 @@ export const POSTER_TEMPLATES: PosterTemplate[] = [
     name: 'Mountain dawn',
     description: 'Outdoorsy and fresh: trails, ziplines, adventure parks.',
     accent: '#7c5cff',
+    niches: ['adventure', 'camping'],
     render: (input, m) => {
       const head = fit(input.headline, 500, 50, 2, 28)
       const peaks =
