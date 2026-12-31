@@ -4,6 +4,7 @@ import { ChannelDonutChart } from '@/components/charts/channel-donut-chart'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { InsightsPanel } from '@/components/dashboard/overview/insights-panel'
 import { KpiRow } from '@/components/dashboard/overview/kpi-row'
+import { LivePulse } from '@/components/dashboard/overview/live-pulse'
 import { PayoutCard } from '@/components/dashboard/overview/payout-card'
 import { OverviewHeaderActions } from '@/components/dashboard/overview/quick-actions'
 import { RecentBookings } from '@/components/dashboard/overview/recent-bookings'
@@ -76,6 +77,28 @@ export default async function DashboardOverviewPage() {
   const series = overview.timeseries
   const balance = getPayoutBalance(tenant.id, tenant.currency)
 
+  // Only what the live band draws crosses to the browser.
+  const pulseSlots = overview.todayDepartures.map((event) => ({
+    id: event.departure.id,
+    name: event.activity.name,
+    colorKey: event.activity.colorKey,
+    startsAt: event.departure.startsAt,
+    booked: event.departure.booked,
+    capacity: event.departure.capacity,
+    revenue: event.revenue,
+  }))
+  const pulseBookings = overview.recentBookings
+    .filter((row) => row.booking.status !== 'cancelled')
+    .map((row) => ({
+      id: row.booking.id,
+      guest: `${row.customer.firstName} ${row.customer.lastName.charAt(0)}.`,
+      activity: row.activity.name,
+      colorKey: row.activity.colorKey,
+      partySize: row.booking.partySize,
+      total: row.booking.total,
+      createdAt: row.booking.createdAt,
+    }))
+
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
@@ -84,6 +107,11 @@ export default async function DashboardOverviewPage() {
         actions={<OverviewHeaderActions nowIso={NOW_ISO} />}
         className="mb-0"
       />
+
+      {/* ---- the day, live ----------------------------------------------- */}
+      <Reveal distance={12}>
+        <LivePulse slots={pulseSlots} bookings={pulseBookings} nowIso={NOW_ISO} currency={tenant.currency} />
+      </Reveal>
 
       {/* ---- row 1: four instruments ------------------------------------- */}
       <KpiRow kpis={overview.kpis} currency={tenant.currency} />
