@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/dashboard/page-header'
 import { InsightsPanel } from '@/components/dashboard/overview/insights-panel'
 import { KpiRow } from '@/components/dashboard/overview/kpi-row'
 import { LivePulse } from '@/components/dashboard/overview/live-pulse'
-import { PayoutCard } from '@/components/dashboard/overview/payout-card'
+import { CapacityRings } from '@/components/dashboard/overview/capacity-rings'
 import { OverviewHeaderActions } from '@/components/dashboard/overview/quick-actions'
 import { RecentBookings } from '@/components/dashboard/overview/recent-bookings'
 import { RevenueBars } from '@/components/dashboard/overview/revenue-bars'
@@ -20,7 +20,6 @@ import {
   getUsersByTenant,
 } from '@/lib/demo'
 import { getWorkspace } from '@/lib/workspace'
-import { getPayoutBalance } from '@/lib/data/payouts'
 import { formatDateLong, formatNumber, pluralize } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -49,8 +48,7 @@ function greeting(hour: number): string {
    LAYOUT
 
    Row 1 — four instruments: the figure and its mini chart in a well.
-   Row 2 — the revenue comparison, wide, beside the money on its way to the
-           bank — the one dark card on the page.
+   Row 2 — the revenue comparison, wide, beside how full the business is.
    Row 3 — the bookings that just came in, full width, filterable by status.
    Row 4 — what to do next beside where the bookings come from.
    ========================================================================== */
@@ -72,10 +70,33 @@ export default async function DashboardOverviewPage() {
           'time slot',
         )} and ${formatNumber(todayGuests)} ${pluralize(todayGuests, 'guest')} on the books`
 
-  // Payouts come from the same settlement seam as the Payments page, so the
-  // card and the page never disagree.
   const series = overview.timeseries
-  const balance = getPayoutBalance(tenant.id, tenant.currency)
+
+  // How full: today's spaces, the next time slots, and the last 30 days.
+  const todaySpaces = overview.todayDepartures.reduce((acc, e) => acc + e.departure.capacity, 0)
+  const nextBooked = overview.upcomingDepartures.reduce((acc, e) => acc + e.departure.booked, 0)
+  const nextSpaces = overview.upcomingDepartures.reduce((acc, e) => acc + e.departure.capacity, 0)
+  const occupancy = overview.kpis.find((k) => k.key === 'occupancy')
+  const rings = [
+    {
+      key: 'today',
+      label: 'Today',
+      value: todaySpaces > 0 ? (todayGuests / todaySpaces) * 100 : 0,
+      hint: todaySpaces > 0 ? `${formatNumber(todayGuests)} of ${formatNumber(todaySpaces)} spaces` : 'Nothing scheduled',
+    },
+    {
+      key: 'next',
+      label: 'Coming up',
+      value: nextSpaces > 0 ? (nextBooked / nextSpaces) * 100 : 0,
+      hint: `Next ${overview.upcomingDepartures.length} ${pluralize(overview.upcomingDepartures.length, 'time slot')}`,
+    },
+    {
+      key: '30d',
+      label: '30 days',
+      value: occupancy?.value ?? 0,
+      hint: 'Capacity used, last 30 days',
+    },
+  ]
 
   // Only what the live band draws crosses to the browser.
   const pulseSlots = overview.todayDepartures.map((event) => ({
@@ -119,10 +140,10 @@ export default async function DashboardOverviewPage() {
       {/* ---- row 2: the comparison, and the money on its way -------------- */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <Reveal className="min-w-0 xl:col-span-8" delay={0.1} distance={16}>
-          <RevenueBars points={series} currency={tenant.currency} />
+          <RevenueBars points={series} currency={tenant.currency} className="h-full" />
         </Reveal>
         <Reveal className="min-w-0 xl:col-span-4" delay={0.16} distance={16}>
-          <PayoutCard balance={balance} currency={tenant.currency} />
+          <CapacityRings rings={rings} className="h-full" />
         </Reveal>
       </div>
 

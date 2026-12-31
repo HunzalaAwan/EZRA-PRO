@@ -115,8 +115,38 @@ export function KpiCard({ metric, currency, icon: Icon, trend = 'area', showDelt
 
   const format = metric.format === 'currency' ? 'currency' : metric.format === 'percent' ? 'percent' : 'number'
 
+  // A light that follows the pointer across the card and along its edge, in the metric's own colour.
+  // Written straight to the element: a state update per pointer move would re-render the chart.
+  const onMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    event.currentTarget.style.setProperty('--kx', `${event.clientX - box.left}px`)
+    event.currentTarget.style.setProperty('--ky', `${event.clientY - box.top}px`)
+  }
+  const light = `radial-gradient(280px circle at var(--kx, 50%) var(--ky, 0%), color-mix(in oklab, ${color} 22%, transparent), transparent 70%)`
+  const edge = `radial-gradient(220px circle at var(--kx, 50%) var(--ky, 0%), ${color}, transparent 70%)`
+
   return (
-    <Card className={cn('flex flex-col p-4', className)}>
+    <Card
+      onPointerMove={onMove}
+      className={cn(
+        'group/kpi relative isolate flex flex-col overflow-hidden p-4 transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-expo)]',
+        'hover:-translate-y-1 hover:shadow-[0_18px_40px_-18px_color-mix(in_oklab,var(--kpi-color)_55%,transparent)] motion-reduce:hover:translate-y-0',
+        className,
+      )}
+      style={{ ['--kpi-color' as string]: color }}
+    >
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/kpi:opacity-100" style={{ background: light }} />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] p-px opacity-0 transition-opacity duration-300 group-hover/kpi:opacity-100"
+        style={{
+          background: edge,
+          WebkitMask: 'linear-gradient(#000, #000) content-box, linear-gradient(#000, #000)',
+          WebkitMaskComposite: 'xor',
+          mask: 'linear-gradient(#000, #000) content-box, linear-gradient(#000, #000)',
+          maskComposite: 'exclude',
+        }}
+      />
       <div className="flex items-center gap-2.5">
         <span
           className="grid size-7 shrink-0 place-items-center rounded-lg"

@@ -76,7 +76,15 @@ function hexToRgb(hex: string): [number, number, number] {
   return parsed.every((n) => Number.isFinite(n)) ? [parsed[0]!, parsed[1]!, parsed[2]!] : [56, 189, 248]
 }
 
-function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesRef: React.RefObject<Ripple[]>, still: boolean) {
+/** Where the pointer is over the water, in the ocean's own terms (u across, z near/far), when it is there. */
+interface Pointer {
+  x: number
+  y: number
+  active: boolean
+  strength: number
+}
+
+function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesRef: React.RefObject<Ripple[]>, pointerRef: React.RefObject<Pointer>, still: boolean) {
   React.useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -107,6 +115,9 @@ function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesR
       context.clearRect(0, 0, width, height)
       const horizon = height * 0.18
       const ripples = ripplesRef.current ?? []
+      // The pointer's swell eases in and out rather than snapping.
+      const pointer = pointerRef.current
+      if (pointer) pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.08
 
       for (let row = 0; row < ROWS; row++) {
         const z = row / (ROWS - 1) // 0 far … 1 near
@@ -131,6 +142,15 @@ function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesR
             }
           }
           const x = width / 2 + u * width * (0.6 + z * 1.1)
+          // Points near the pointer rise toward it and light up.
+          if (pointer && pointer.strength > 0.01) {
+            const near = Math.exp(-(Math.pow(x - pointer.x, 2) + Math.pow((y0 - pointer.y) * 1.6, 2)) / 5200) * pointer.strength
+            lift += near * 2.6
+            if (near > glow) {
+              glow = near * 0.9
+              tint = [196, 181, 253]
+            }
+          }
           const y = y0 - lift * (6 + z * 16)
           const size = (0.5 + z * 1.7) * (1 + glow * 1.4)
           const alpha = Math.min(1, (0.1 + z * 0.55) * (0.7 + lift * 0.18) + glow * 0.6)
@@ -176,7 +196,7 @@ function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesR
       observer.disconnect()
       seen.disconnect()
     }
-  }, [canvasRef, ripplesRef, still])
+  }, [canvasRef, ripplesRef, pointerRef, still])
 }
 
 /* --------------------------------------------------------------------------
@@ -216,7 +236,27 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
   const reduce = useReducedMotionSafe()
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const ripplesRef = React.useRef<Ripple[]>([])
-  useOcean(canvasRef, ripplesRef, reduce)
+  const pointerRef = React.useRef<Pointer>({ x: 0, y: 0, active: false, strength: 0 })
+  useOcean(canvasRef, ripplesRef, pointerRef, reduce)
+
+  const onPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect()
+    pointerRef.current.x = event.clientX - box.left
+    pointerRef.current.y = event.clientY - box.top
+    pointerRef.current.active = true
+  }
+  const onPointerLeave = () => {
+    pointerRef.current.active = false
+  }
+  // A click on the water sends a ripple out from that spot.
+  const onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (reduce || (event.target as HTMLElement).closest('a, button')) return
+    const box = event.currentTarget.getBoundingClientRect()
+    const horizon = box.height * 0.18
+    const z = Math.min(1, Math.max(0, Math.pow(Math.max(0, event.clientY - box.top - horizon) / ((box.height - horizon) * 1.05), 1 / 1.6)))
+    const u = (event.clientX - box.left - box.width / 2) / (box.width * (0.6 + z * 1.1))
+    ripplesRef.current = [...ripplesRef.current.filter((ripple) => performance.now() - ripple.born < 3200), { x: u, z, born: performance.now(), color: [244, 114, 182] }]
+  }
 
   // The demo's clock is frozen at "now"; the marker creeps on from there in real time.
   const [elapsed, setElapsed] = React.useState(0)
@@ -269,12 +309,28 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
   return (
     <section
       aria-label="Today, live"
+      onPointerMove={reduce ? undefined : onPointerMove}
+      onPointerLeave={onPointerLeave}
+      onPointerDown={onPointerDown}
       className={cn(
         'relative isolate overflow-hidden rounded-2xl text-white shadow-[0_24px_48px_-24px_rgb(20_14_60/0.6)]',
         'bg-[radial-gradient(120%_90%_at_80%_-10%,oklch(0.42_0.17_285/0.85),transparent_60%),radial-gradient(90%_80%_at_0%_110%,oklch(0.45_0.14_220/0.6),transparent_60%),linear-gradient(160deg,oklch(0.17_0.06_280),oklch(0.13_0.04_265))]',
         className,
       )}
     >
+      {/* Two soft glows drift behind the water. */}
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-[12%] -z-10 size-80 rounded-full bg-[radial-gradient(circle,rgb(56_189_248/0.35),transparent_65%)] blur-2xl"
+        animate={reduce ? undefined : { x: [0, 60, -20, 0], y: [0, 30, 10, 0], scale: [1, 1.15, 0.95, 1] }}
+        transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -bottom-28 -z-10 size-96 rounded-full bg-[radial-gradient(circle,rgb(217_70_239/0.3),transparent_65%)] blur-2xl"
+        animate={reduce ? undefined : { x: [0, -50, 20, 0], y: [0, -30, 10, 0], scale: [1, 0.9, 1.1, 1] }}
+        transition={{ duration: 22, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
+      />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-90" />
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_55%,rgb(8_6_24/0.55))]" />
 
