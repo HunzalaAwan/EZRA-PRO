@@ -14,14 +14,14 @@ import type { CurrencyCode, KpiMetric } from '@/types'
    LivePulse — the business today, alive.
 
    A dark band across the top of the overview. Behind it, an ocean of light
-   points rolls in perspective; each time the latest-bookings ticker moves on,
-   a ripple runs out across the water from where the booking lands. Over it:
-   today's booked value, guests against spaces, the next time slot, and a
-   day-long track with every time slot as a glowing node and a "now" marker
-   that creeps along with the clock.
+   points rolls in perspective, rising toward the pointer; every few seconds
+   a ripple runs out across it for one of the latest bookings, and a click
+   sends one of its own. Over it: today's booked value, the headline figures
+   for the last 30 days, and a day-long track with every time slot as a
+   glowing node and a "now" marker that creeps along with the clock.
 
    The canvas pauses when the band is off screen or the tab is hidden, and
-   under reduced motion it draws one still frame and the ticker holds.
+   under reduced motion it draws one still frame.
    ========================================================================== */
 
 /** One calm tone for everything that glows on the band. */
@@ -206,23 +206,7 @@ const minutesOf = (iso: string) => {
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
-function agoFrom(iso: string, nowMs: number): string {
-  const minutes = Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 60_000))
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours} hr ago`
-  const days = Math.round(hours / 24)
-  return days === 1 ? 'yesterday' : `${days} days ago`
-}
 
-function inFrom(minutes: number): string {
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return `in ${minutes} min`
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest === 0 ? `in ${hours} hr` : `in ${hours} hr ${rest} min`
-}
 
 /* --------------------------------------------------------------------------
    The band
@@ -261,10 +245,9 @@ export function LivePulse({ kpis = [], slots, bookings, nowIso, currency, classN
     const timer = setInterval(() => setElapsed(Date.now() - started), 30_000)
     return () => clearInterval(timer)
   }, [])
-  const nowMs = new Date(nowIso).getTime() + elapsed
   const nowMinutes = minutesOf(nowIso) + Math.floor(elapsed / 60_000)
 
-  // The latest bookings, newest first, one at a time.
+  // The latest bookings, newest first, one at a time: each sends a ripple across the water.
   const [index, setIndex] = React.useState(0)
   React.useEffect(() => {
     if (reduce || bookings.length < 2) return
@@ -286,10 +269,6 @@ export function LivePulse({ kpis = [], slots, bookings, nowIso, currency, classN
 
   const sorted = React.useMemo(() => [...slots].sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [slots])
   const booked = sorted.reduce((sum, slot) => sum + slot.revenue, 0)
-  const guests = sorted.reduce((sum, slot) => sum + slot.booked, 0)
-  const spaces = sorted.reduce((sum, slot) => sum + slot.capacity, 0)
-  const fill = spaces > 0 ? Math.round((guests / spaces) * 100) : 0
-  const next = sorted.find((slot) => minutesOf(slot.startsAt) >= nowMinutes)
 
   // The track runs from the first slot to the last, at least 6am to 9pm.
   const first = Math.min(6 * 60, ...sorted.map((slot) => minutesOf(slot.startsAt)))
@@ -330,8 +309,8 @@ export function LivePulse({ kpis = [], slots, bookings, nowIso, currency, classN
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full opacity-90" />
       <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_55%,rgb(8_6_24/0.55))]" />
 
-      <div className="grid gap-6 p-5 sm:p-6 content-lg:grid-cols-[minmax(0,1fr)_20rem] content-lg:gap-8">
-        {/* ---------- today in numbers ---------- */}
+      {/* ---------- today in one number ---------- */}
+      <div className="flex flex-wrap items-end justify-between gap-4 p-5 sm:p-6">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-white/70 uppercase">
             <span className="relative flex size-2">
@@ -348,85 +327,11 @@ export function LivePulse({ kpis = [], slots, bookings, nowIso, currency, classN
             duration={1.6}
             className="block bg-[linear-gradient(90deg,#fff,oklch(0.86_0.09_230)_55%,oklch(0.82_0.12_300))] bg-clip-text font-display text-[clamp(2.25rem,6vw,3.5rem)] leading-none font-semibold tracking-[-0.04em] text-transparent tabular-nums"
           />
-          <dl className="mt-5 grid max-w-xl grid-cols-3 gap-3">
-            <div className="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10 backdrop-blur-sm">
-              <dt className="text-[0.6875rem] text-white/60">Guests</dt>
-              <dd className="mt-0.5 font-display text-lg font-semibold tabular-nums">
-                {guests}
-                <span className="text-sm font-normal text-white/50"> / {spaces}</span>
-              </dd>
-            </div>
-            <div className="rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10 backdrop-blur-sm">
-              <dt className="text-[0.6875rem] text-white/60">Full</dt>
-              <dd className="mt-0.5 font-display text-lg font-semibold tabular-nums">{fill}%</dd>
-              <span aria-hidden="true" className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/10">
-                <motion.span
-                  className="block h-full rounded-full bg-[linear-gradient(90deg,#38bdf8,#a78bfa)]"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${fill}%` }}
-                  transition={{ duration: reduce ? 0 : 1.4, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-                />
-              </span>
-            </div>
-            <div className="min-w-0 rounded-xl bg-white/[0.07] px-3 py-2.5 ring-1 ring-white/10 backdrop-blur-sm">
-              <dt className="text-[0.6875rem] text-white/60">Next up</dt>
-              {next ? (
-                <dd className="mt-0.5 min-w-0">
-                  <span className="block truncate text-sm font-semibold">{clock(next.startsAt)}</span>
-                  <span className="block truncate text-[0.6875rem] text-white/60">{inFrom(minutesOf(next.startsAt) - nowMinutes)}</span>
-                </dd>
-              ) : (
-                <dd className="mt-0.5 text-sm font-semibold text-white/80">{sorted.length === 0 ? 'Nothing today' : 'All done'}</dd>
-              )}
-            </div>
-          </dl>
         </div>
-
-        {/* ---------- the latest booking ---------- */}
-        <div className="flex min-w-0 flex-col justify-end">
-          <div className="mb-2 flex items-center justify-between text-[0.6875rem] font-semibold tracking-[0.14em] text-white/60 uppercase">
-            <span>Latest bookings</span>
-            {bookings.length > 1 ? (
-              <span className="flex gap-1" aria-hidden="true">
-                {bookings.map((booking, i) => (
-                  <span key={booking.id} className={cn('h-1 rounded-full transition-all duration-500', i === index ? 'w-4 bg-white' : 'w-1 bg-white/30')} />
-                ))}
-              </span>
-            ) : null}
-          </div>
-          <div className="relative h-[5.75rem]" aria-live="polite">
-            <AnimatePresence mode="popLayout" initial={false}>
-              {current ? (
-                <motion.div
-                  key={current.id}
-                  initial={{ opacity: 0, y: 26, scale: 0.96, filter: 'blur(6px)' }}
-                  animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                  exit={{ opacity: 0, y: -22, scale: 0.97, filter: 'blur(4px)' }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute inset-0 flex items-center gap-3 rounded-2xl bg-white/[0.09] px-4 ring-1 ring-white/15 backdrop-blur-md"
-                >
-                  <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15">
-                    <Users className="size-5 text-white/90" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{current.guest}</span>
-                    <span className="block truncate text-xs text-white/65">
-                      {current.partySize} {current.partySize === 1 ? 'guest' : 'guests'} · {current.activity}
-                    </span>
-                    <span className="block text-[0.6875rem] text-white/45">{agoFrom(current.createdAt, nowMs)}</span>
-                  </span>
-                  <span className="shrink-0 font-display text-base font-semibold tabular-nums">{formatCurrency(current.total, currency, { compact: current.total >= 1_000_000 })}</span>
-                </motion.div>
-              ) : (
-                <div className="absolute inset-0 grid place-items-center rounded-2xl bg-white/[0.06] text-sm text-white/60 ring-1 ring-white/10">No bookings yet</div>
-              )}
-            </AnimatePresence>
-          </div>
-          <Link href="/dashboard/bookings" className="mt-2 inline-flex items-center gap-1 self-end text-xs font-medium text-white/70 hover:text-white">
-            All bookings
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link href="/dashboard/bookings" className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-white/80 ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-white/[0.14] hover:text-white">
+          All bookings
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
+        </Link>
       </div>
 
       {/* ---------- the last 30 days ---------- */}
