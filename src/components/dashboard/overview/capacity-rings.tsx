@@ -1,20 +1,21 @@
 'use client'
 
 import * as React from 'react'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+
+import { TrendingDown, TrendingUp } from 'lucide-react'
 
 import { Card } from '@/components/ui/card'
-import { CountUp } from '@/components/motion/count-up'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
-import { cn } from '@/lib/utils'
+import { cn, formatDelta } from '@/lib/utils'
 
 /* ==========================================================================
-   CapacityRings — how full the business is, as three rings.
+   CapacityRings — three figures as rings, compared at a glance.
 
-   Today's spaces on the outside, the next time slots in the middle, the last
-   30 days inside. Each ring draws itself in on a spring with a glowing
-   gradient and a bright cap at its end; hovering a row in the key lifts its
-   ring and dims the others. The centre counts up to today's figure.
+   Each ring draws itself in on a spring with a glowing gradient and a bright
+   cap at its end. Hovering a row in the key lifts its ring, dims the others
+   and puts its figure in the centre; each row carries its change against the
+   period before.
    ========================================================================== */
 
 export interface CapacityRing {
@@ -22,7 +23,11 @@ export interface CapacityRing {
   label: string
   /** 0…100. */
   value: number
+  /** How the figure reads: "62%", "4.8★". */
+  display: string
   hint: string
+  /** Percent change against the period before. */
+  delta?: number
 }
 
 const LOOK = [
@@ -35,11 +40,21 @@ const SIZE = 220
 const STROKE = 15
 const GAP = 7
 
-export function CapacityRings({ rings, className }: { rings: CapacityRing[]; className?: string }) {
+export function CapacityRings({
+  rings,
+  title = 'Booking quality',
+  description = 'Last 30 days, against the 30 before',
+  className,
+}: {
+  rings: CapacityRing[]
+  title?: string
+  description?: string
+  className?: string
+}) {
   const reduce = useReducedMotionSafe()
   const [focus, setFocus] = React.useState<string | null>(null)
   const id = React.useId().replace(/:/g, '')
-  const lead = rings[0]
+  const lead = rings.find((ring) => ring.key === focus) ?? rings[0]
 
   return (
     <Card className={cn('relative isolate flex flex-col overflow-hidden p-5', className)}>
@@ -54,13 +69,13 @@ export function CapacityRings({ rings, className }: { rings: CapacityRing[]; cla
 
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold tracking-tight text-foreground">How full you are</h2>
-          <p className="mt-0.5 text-xs text-subtle">Spaces booked against spaces offered</p>
+          <h2 className="font-display text-base font-semibold tracking-tight text-foreground">{title}</h2>
+          <p className="mt-0.5 text-xs text-subtle">{description}</p>
         </div>
       </div>
 
       <div className="relative mx-auto my-4 grid w-full max-w-[15rem] place-items-center">
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full -rotate-90 overflow-visible" role="img" aria-label={rings.map((ring) => `${ring.label} ${Math.round(ring.value)}%`).join(', ')}>
+        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="w-full -rotate-90 overflow-visible" role="img" aria-label={rings.map((ring) => `${ring.label} ${ring.display}`).join(', ')}>
           <defs>
             {LOOK.map((look, i) => (
               <linearGradient key={i} id={`${id}-g${i}`} x1="0" y1="0" x2="1" y2="1">
@@ -112,10 +127,18 @@ export function CapacityRings({ rings, className }: { rings: CapacityRing[]; cla
         </svg>
         {lead ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-            <div>
-              <CountUp value={lead.value} format="percent" decimals={0} duration={1.4} className="block font-display text-4xl leading-none font-semibold tracking-[-0.04em] text-foreground tabular-nums" />
-              <span className="mt-1 block text-[0.6875rem] font-medium tracking-wide text-subtle uppercase">{lead.label}</span>
-            </div>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={lead.key}
+                initial={{ opacity: 0, scale: 0.9, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+                exit={{ opacity: 0, scale: 1.05, filter: 'blur(4px)' }}
+                transition={{ duration: 0.22 }}
+              >
+                <span className="block font-display text-4xl leading-none font-semibold tracking-[-0.04em] text-foreground tabular-nums">{lead.display}</span>
+                <span className="mt-1 block text-[0.6875rem] font-medium tracking-wide text-subtle uppercase">{lead.label}</span>
+              </motion.div>
+            </AnimatePresence>
           </div>
         ) : null}
       </div>
@@ -138,7 +161,15 @@ export function CapacityRings({ rings, className }: { rings: CapacityRing[]; cla
                   <span className="block truncate text-sm font-medium text-foreground">{ring.label}</span>
                   <span className="block truncate text-xs text-subtle">{ring.hint}</span>
                 </span>
-                <span className="shrink-0 font-display text-sm font-semibold text-foreground tabular-nums">{Math.round(ring.value)}%</span>
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className="font-display text-sm font-semibold text-foreground tabular-nums">{ring.display}</span>
+                  {ring.delta !== undefined ? (
+                    <span className={cn('inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold tabular-nums', ring.delta >= 0 ? 'text-success' : 'text-danger')}>
+                      {ring.delta >= 0 ? <TrendingUp aria-hidden="true" className="size-3" /> : <TrendingDown aria-hidden="true" className="size-3" />}
+                      {formatDelta(ring.delta)}
+                    </span>
+                  ) : null}
+                </span>
               </button>
             </li>
           )

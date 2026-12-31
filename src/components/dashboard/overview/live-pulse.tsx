@@ -3,12 +3,12 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUpRight, Users } from 'lucide-react'
+import { ArrowUpRight, CalendarCheck2, Gauge, TrendingDown, TrendingUp, Users, Wallet, type LucideIcon } from 'lucide-react'
 
 import { CountUp } from '@/components/motion/count-up'
 import { useReducedMotionSafe } from '@/hooks/use-reduced-motion-safe'
-import { cn, formatCurrency } from '@/lib/utils'
-import type { CurrencyCode } from '@/types'
+import { cn, formatCurrency, formatDelta, sparklinePath } from '@/lib/utils'
+import type { CurrencyCode, KpiMetric } from '@/types'
 
 /* ==========================================================================
    LivePulse — the business today, alive.
@@ -24,9 +24,9 @@ import type { CurrencyCode } from '@/types'
    under reduced motion it draws one still frame and the ticker holds.
    ========================================================================== */
 
-/** Activity colours as vivid fixed tones: they sit on a dark band, and the canvas needs plain RGB. */
-const TONES: Record<string, string> = { lagoon: '#38bdf8', coral: '#fb7185', reef: '#a78bfa', sunset: '#fbbf24', info: '#22d3ee', success: '#34d399' }
-const toneOf = (key: string) => TONES[key] ?? '#38bdf8'
+/** One calm tone for everything that glows on the band. */
+const TONE = '#7dd3fc'
+const TONE_RGB: [number, number, number] = [125, 211, 252]
 
 export interface PulseSlot {
   id: string
@@ -49,6 +49,8 @@ export interface PulseBooking {
 }
 
 export interface LivePulseProps {
+  /** The headline figures for the last 30 days, shown as glass tiles across the band. */
+  kpis?: KpiMetric[]
   slots: PulseSlot[]
   bookings: PulseBooking[]
   nowIso: string
@@ -69,12 +71,6 @@ interface Ripple {
   color: [number, number, number]
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const value = hex.replace('#', '')
-  const full = value.length === 3 ? value.split('').map((c) => c + c).join('') : value.padEnd(6, '0')
-  const parsed = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16))
-  return parsed.every((n) => Number.isFinite(n)) ? [parsed[0]!, parsed[1]!, parsed[2]!] : [56, 189, 248]
-}
 
 /** Where the pointer is over the water, in the ocean's own terms (u across, z near/far), when it is there. */
 interface Pointer {
@@ -148,7 +144,7 @@ function useOcean(canvasRef: React.RefObject<HTMLCanvasElement | null>, ripplesR
             lift += near * 2.6
             if (near > glow) {
               glow = near * 0.9
-              tint = [196, 181, 253]
+              tint = [224, 242, 254]
             }
           }
           const y = y0 - lift * (6 + z * 16)
@@ -232,7 +228,7 @@ function inFrom(minutes: number): string {
    The band
    -------------------------------------------------------------------------- */
 
-export function LivePulse({ slots, bookings, nowIso, currency, className }: LivePulseProps) {
+export function LivePulse({ kpis = [], slots, bookings, nowIso, currency, className }: LivePulseProps) {
   const reduce = useReducedMotionSafe()
   const canvasRef = React.useRef<HTMLCanvasElement>(null)
   const ripplesRef = React.useRef<Ripple[]>([])
@@ -255,7 +251,7 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
     const horizon = box.height * 0.18
     const z = Math.min(1, Math.max(0, Math.pow(Math.max(0, event.clientY - box.top - horizon) / ((box.height - horizon) * 1.05), 1 / 1.6)))
     const u = (event.clientX - box.left - box.width / 2) / (box.width * (0.6 + z * 1.1))
-    ripplesRef.current = [...ripplesRef.current.filter((ripple) => performance.now() - ripple.born < 3200), { x: u, z, born: performance.now(), color: [244, 114, 182] }]
+    ripplesRef.current = [...ripplesRef.current.filter((ripple) => performance.now() - ripple.born < 3200), { x: u, z, born: performance.now(), color: TONE_RGB }]
   }
 
   // The demo's clock is frozen at "now"; the marker creeps on from there in real time.
@@ -284,7 +280,7 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
     for (let i = 0; i < current.id.length; i++) seed = (seed * 31 + current.id.charCodeAt(i)) % 997
     ripplesRef.current = [
       ...ripplesRef.current.filter((ripple) => performance.now() - ripple.born < 3200),
-      { x: ((seed % 100) / 100 - 0.5) * 0.7, z: 0.45 + ((seed % 37) / 37) * 0.4, born: performance.now(), color: hexToRgb(toneOf(current.colorKey)) },
+      { x: ((seed % 100) / 100 - 0.5) * 0.7, z: 0.45 + ((seed % 37) / 37) * 0.4, born: performance.now(), color: TONE_RGB },
     ]
   }, [current, reduce])
 
@@ -409,8 +405,8 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
                   transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute inset-0 flex items-center gap-3 rounded-2xl bg-white/[0.09] px-4 ring-1 ring-white/15 backdrop-blur-md"
                 >
-                  <span className="relative grid size-11 shrink-0 place-items-center rounded-xl" style={{ background: `${toneOf(current.colorKey)}33`, boxShadow: `0 0 24px ${toneOf(current.colorKey)}55` }}>
-                    <Users className="size-5" style={{ color: toneOf(current.colorKey) }} aria-hidden="true" />
+                  <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                    <Users className="size-5 text-white/90" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{current.guest}</span>
@@ -433,6 +429,17 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
         </div>
       </div>
 
+      {/* ---------- the last 30 days ---------- */}
+      {kpis.length > 0 ? (
+        <div className="px-5 pb-2 sm:px-6">
+          <ul className="grid list-none grid-cols-2 gap-3 p-0 content-lg:grid-cols-4">
+            {kpis.map((metric, i) => (
+              <KpiTile key={metric.key} metric={metric} currency={currency} index={i} still={reduce} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* ---------- the day, as a track ---------- */}
       <div className="px-5 pb-5 sm:px-6">
         <div className="relative h-14">
@@ -449,7 +456,7 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
               const ratio = slot.capacity > 0 ? slot.booked / slot.capacity : 0
               const size = 8 + Math.round(ratio * 8)
               const open = hovered === slot.id
-              const tone = toneOf(slot.colorKey)
+              const tone = TONE
               return (
                 <li key={slot.id} className="absolute top-6 -translate-x-1/2 -translate-y-1/2" style={{ left: at(minutesOf(slot.startsAt)) }}>
                   <button
@@ -494,5 +501,77 @@ export function LivePulse({ slots, bookings, nowIso, currency, className }: Live
         </div>
       </div>
     </section>
+  )
+}
+
+/* --------------------------------------------------------------------------
+   A headline figure as a glass tile
+   -------------------------------------------------------------------------- */
+
+const KPI_ICON: Record<string, LucideIcon> = { net_revenue: Wallet, bookings: CalendarCheck2, guests: Users, occupancy: Gauge }
+
+function KpiTile({ metric, currency, index, still }: { metric: KpiMetric; currency: CurrencyCode; index: number; still: boolean }) {
+  const Icon = KPI_ICON[metric.key] ?? Gauge
+  const good = metric.direction === 'flat' ? null : (metric.direction === 'up') === metric.higherIsBetter
+  const Delta = metric.deltaPercent >= 0 ? TrendingUp : TrendingDown
+  const format = metric.format === 'currency' ? 'currency' : metric.format === 'percent' ? 'percent' : 'number'
+  const values = metric.sparkline.slice(-14)
+  const W = 96
+  const H = 30
+  const line = sparklinePath(values, W, H, 2)
+  const area = line ? `${line} L${W - 2},${H} L2,${H} Z` : ''
+  const gradient = `spark-${metric.key}`
+  return (
+    <motion.li
+      initial={still ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, delay: 0.2 + index * 0.08, ease: [0.16, 1, 0.3, 1] }}
+      className="group/tile relative min-w-0 overflow-hidden rounded-2xl bg-white/[0.06] p-3.5 ring-1 ring-white/10 backdrop-blur-md transition-colors duration-300 hover:bg-white/[0.1] hover:ring-white/20"
+    >
+      <div className="flex items-center gap-2 text-xs text-white/65">
+        <Icon aria-hidden="true" className="size-3.5 text-white/70" strokeWidth={2} />
+        <span className="truncate">{metric.label}</span>
+      </div>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <CountUp
+            value={metric.value}
+            format={format}
+            currency={metric.currency ?? currency}
+            decimals={metric.format === 'percent' ? 1 : 0}
+            duration={1.2}
+            className="block truncate font-display text-[1.375rem] leading-none font-semibold tracking-[-0.03em] text-white tabular-nums"
+          />
+          <span className={cn('mt-1.5 inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold tabular-nums', good === null ? 'text-white/60' : good ? 'text-emerald-300' : 'text-rose-300')}>
+            <Delta aria-hidden="true" className="size-3" strokeWidth={2.5} />
+            {formatDelta(metric.deltaPercent)}
+            <span className="ml-1 font-normal text-white/45">vs prev.</span>
+          </span>
+        </div>
+        {line ? (
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true" className="hidden shrink-0 overflow-visible sm:block">
+            <defs>
+              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={TONE} stopOpacity="0.35" />
+                <stop offset="1" stopColor={TONE} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={area} fill={`url(#${gradient})`} />
+            <motion.path
+              d={line}
+              fill="none"
+              stroke={TONE}
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={still ? false : { pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.2, delay: 0.4 + index * 0.08, ease: [0.16, 1, 0.3, 1] }}
+              style={{ filter: `drop-shadow(0 0 4px ${TONE})` }}
+            />
+          </svg>
+        ) : null}
+      </div>
+    </motion.li>
   )
 }

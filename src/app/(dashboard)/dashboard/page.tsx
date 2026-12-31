@@ -3,7 +3,6 @@ import type { Metadata } from 'next'
 import { ChannelDonutChart } from '@/components/charts/channel-donut-chart'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { InsightsPanel } from '@/components/dashboard/overview/insights-panel'
-import { KpiRow } from '@/components/dashboard/overview/kpi-row'
 import { LivePulse } from '@/components/dashboard/overview/live-pulse'
 import { CapacityRings } from '@/components/dashboard/overview/capacity-rings'
 import { OverviewHeaderActions } from '@/components/dashboard/overview/quick-actions'
@@ -72,29 +71,44 @@ export default async function DashboardOverviewPage() {
 
   const series = overview.timeseries
 
-  // How full: today's spaces, the next time slots, and the last 30 days.
-  const todaySpaces = overview.todayDepartures.reduce((acc, e) => acc + e.departure.capacity, 0)
-  const nextBooked = overview.upcomingDepartures.reduce((acc, e) => acc + e.departure.booked, 0)
-  const nextSpaces = overview.upcomingDepartures.reduce((acc, e) => acc + e.departure.capacity, 0)
-  const occupancy = overview.kpis.find((k) => k.key === 'occupancy')
+  // The headline figures ride in the live band.
+  const kpiByKey = new Map(overview.kpis.map((k) => [k.key, k]))
+  const leadKpis = ['net_revenue', 'bookings', 'guests', 'occupancy'].flatMap((key) => {
+    const metric = kpiByKey.get(key)
+    return metric ? [metric] : []
+  })
+
+  // Booking quality, last 30 days: how much comes in direct, how many come back, how they rate it.
+  const ownChannels = overview.channels.filter((c) => c.channel === 'direct' || c.channel === 'website_widget')
+  const directShare = ownChannels.reduce((acc, c) => acc + c.share, 0)
+  const directRevenue = ownChannels.reduce((acc, c) => acc + c.revenue, 0)
+  const directDelta = directRevenue > 0 ? ownChannels.reduce((acc, c) => acc + c.deltaPercent * c.revenue, 0) / directRevenue : 0
+  const repeat = kpiByKey.get('repeat_rate')
+  const rating = kpiByKey.get('avg_rating')
   const rings = [
     {
-      key: 'today',
-      label: 'Today',
-      value: todaySpaces > 0 ? (todayGuests / todaySpaces) * 100 : 0,
-      hint: todaySpaces > 0 ? `${formatNumber(todayGuests)} of ${formatNumber(todaySpaces)} spaces` : 'Nothing scheduled',
+      key: 'direct',
+      label: 'Booked direct',
+      value: directShare,
+      display: `${Math.round(directShare)}%`,
+      hint: 'Revenue from your own site, no commission',
+      delta: directDelta,
     },
     {
-      key: 'next',
-      label: 'Coming up',
-      value: nextSpaces > 0 ? (nextBooked / nextSpaces) * 100 : 0,
-      hint: `Next ${overview.upcomingDepartures.length} ${pluralize(overview.upcomingDepartures.length, 'time slot')}`,
+      key: 'repeat',
+      label: 'Repeat guests',
+      value: repeat?.value ?? 0,
+      display: `${Math.round(repeat?.value ?? 0)}%`,
+      hint: 'Bookings from guests who came before',
+      delta: repeat?.deltaPercent,
     },
     {
-      key: '30d',
-      label: '30 days',
-      value: occupancy?.value ?? 0,
-      hint: 'Capacity used, last 30 days',
+      key: 'rating',
+      label: 'Guest rating',
+      value: ((rating?.value ?? 0) / 5) * 100,
+      display: `${(rating?.value ?? 0).toFixed(1)}★`,
+      hint: 'Average review, out of 5',
+      delta: rating?.deltaPercent,
     },
   ]
 
@@ -131,11 +145,8 @@ export default async function DashboardOverviewPage() {
 
       {/* ---- the day, live ----------------------------------------------- */}
       <Reveal distance={12}>
-        <LivePulse slots={pulseSlots} bookings={pulseBookings} nowIso={NOW_ISO} currency={tenant.currency} />
+        <LivePulse kpis={leadKpis} slots={pulseSlots} bookings={pulseBookings} nowIso={NOW_ISO} currency={tenant.currency} />
       </Reveal>
-
-      {/* ---- row 1: four instruments ------------------------------------- */}
-      <KpiRow kpis={overview.kpis} currency={tenant.currency} />
 
       {/* ---- row 2: the comparison, and the money on its way -------------- */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
