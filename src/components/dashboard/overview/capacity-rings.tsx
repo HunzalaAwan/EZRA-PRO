@@ -28,6 +28,20 @@ export interface CapacityRing {
   hint: string
   /** Percent change against the period before. */
   delta?: number
+  /** Whether that change is good news; null when it is flat. */
+  good?: boolean | null
+}
+
+/** A figure set against the period before, as two bars. */
+export interface Comparison {
+  key: string
+  label: string
+  now: number
+  then: number
+  nowLabel: string
+  thenLabel: string
+  delta: number
+  good: boolean | null
 }
 
 const LOOK = [
@@ -42,11 +56,13 @@ const GAP = 7
 
 export function CapacityRings({
   rings,
+  comparisons = [],
   title = 'Booking quality',
   description = 'Last 30 days, against the 30 before',
   className,
 }: {
   rings: CapacityRing[]
+  comparisons?: Comparison[]
   title?: string
   description?: string
   className?: string
@@ -164,7 +180,7 @@ export function CapacityRings({
                 <span className="flex shrink-0 flex-col items-end">
                   <span className="font-display text-sm font-semibold text-foreground tabular-nums">{ring.display}</span>
                   {ring.delta !== undefined ? (
-                    <span className={cn('inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold tabular-nums', ring.delta >= 0 ? 'text-success' : 'text-danger')}>
+                    <span className={cn('inline-flex items-center gap-0.5 text-[0.6875rem] font-semibold tabular-nums', toneOf(ring.good !== undefined ? ring.good : ring.delta >= 0))}>
                       {ring.delta >= 0 ? <TrendingUp aria-hidden="true" className="size-3" /> : <TrendingDown aria-hidden="true" className="size-3" />}
                       {formatDelta(ring.delta)}
                     </span>
@@ -175,6 +191,64 @@ export function CapacityRings({
           )
         })}
       </ul>
+
+      {comparisons.length > 0 ? (
+        <section aria-label="More to compare" className="mt-4 border-t border-line-subtle pt-4">
+          <div className="mb-3 flex items-center justify-between text-[0.6875rem] font-semibold tracking-wide text-subtle uppercase">
+            <span>More to compare</span>
+            <span className="flex items-center gap-2.5 font-normal normal-case tracking-normal">
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-1.5 w-3 rounded-full bg-primary" />
+                Now
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-1.5 w-3 rounded-full bg-foreground/15" />
+                Before
+              </span>
+            </span>
+          </div>
+          <ul className="flex list-none flex-col gap-3 p-0">
+            {comparisons.map((item, i) => {
+              const top = Math.max(item.now, item.then) || 1
+              return (
+                <li key={item.key}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-foreground">{item.label}</span>
+                    <span className="flex shrink-0 items-baseline gap-1.5">
+                      <span className="font-display text-sm font-semibold text-foreground tabular-nums">{item.nowLabel}</span>
+                      <span className={cn('text-[0.6875rem] font-semibold tabular-nums', toneOf(item.good))}>{formatDelta(item.delta)}</span>
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-col gap-1" aria-hidden="true">
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-foreground/[0.05]">
+                      <motion.span
+                        className="block h-full rounded-full bg-[linear-gradient(90deg,var(--primary),color-mix(in_oklab,var(--primary)_60%,#22d3ee))]"
+                        initial={{ width: reduce ? `${(item.now / top) * 100}%` : 0 }}
+                        animate={{ width: `${(item.now / top) * 100}%` }}
+                        transition={{ duration: 0.9, delay: 0.5 + i * 0.1, ease: [0.16, 1, 0.3, 1] }}
+                      />
+                    </span>
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-foreground/[0.05]">
+                      <motion.span
+                        className="block h-full rounded-full bg-foreground/15"
+                        initial={{ width: reduce ? `${(item.then / top) * 100}%` : 0 }}
+                        animate={{ width: `${(item.then / top) * 100}%` }}
+                        transition={{ duration: 0.9, delay: 0.6 + i * 0.1, ease: [0.16, 1, 0.3, 1] }}
+                      />
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[0.6875rem] text-subtle tabular-nums">Was {item.thenLabel}</p>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ) : null}
     </Card>
   )
+}
+
+/** Good news green, bad news red, flat grey. */
+function toneOf(good: boolean | null | undefined): string {
+  return good === null || good === undefined ? 'text-subtle' : good ? 'text-success' : 'text-danger'
 }

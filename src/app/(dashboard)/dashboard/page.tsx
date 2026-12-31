@@ -19,7 +19,7 @@ import {
   getUsersByTenant,
 } from '@/lib/demo'
 import { getWorkspace } from '@/lib/workspace'
-import { formatDateLong, formatNumber, pluralize } from '@/lib/utils'
+import { formatCurrency, formatDateLong, formatNumber, pluralize } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
 
@@ -85,32 +85,77 @@ export default async function DashboardOverviewPage() {
   const directDelta = directRevenue > 0 ? ownChannels.reduce((acc, c) => acc + c.deltaPercent * c.revenue, 0) / directRevenue : 0
   const repeat = kpiByKey.get('repeat_rate')
   const rating = kpiByKey.get('avg_rating')
+  // The value the 30 days before, worked back from the change.
+  const before = (value: number, delta: number | undefined) => (delta === undefined || delta <= -100 ? value : value / (1 + delta / 100))
+  const goodOf = (delta: number | undefined, higherIsBetter = true) => (delta === undefined || Math.abs(delta) < 0.05 ? null : (delta > 0) === higherIsBetter)
+  const pct = (value: number) => `${Math.round(value)}%`
   const rings = [
     {
       key: 'direct',
       label: 'Booked direct',
       value: directShare,
-      display: `${Math.round(directShare)}%`,
-      hint: 'Revenue from your own site, no commission',
+      display: pct(directShare),
+      hint: `Was ${pct(before(directShare, directDelta))} · no commission`,
       delta: directDelta,
+      good: goodOf(directDelta),
     },
     {
       key: 'repeat',
       label: 'Repeat guests',
       value: repeat?.value ?? 0,
-      display: `${Math.round(repeat?.value ?? 0)}%`,
-      hint: 'Bookings from guests who came before',
+      display: pct(repeat?.value ?? 0),
+      hint: `Was ${pct(before(repeat?.value ?? 0, repeat?.deltaPercent))} · came back to book again`,
       delta: repeat?.deltaPercent,
+      good: goodOf(repeat?.deltaPercent),
     },
     {
       key: 'rating',
       label: 'Guest rating',
       value: ((rating?.value ?? 0) / 5) * 100,
       display: `${(rating?.value ?? 0).toFixed(1)}★`,
-      hint: 'Average review, out of 5',
+      hint: `Was ${before(rating?.value ?? 0, rating?.deltaPercent).toFixed(1)}★ · out of 5`,
       delta: rating?.deltaPercent,
+      good: goodOf(rating?.deltaPercent),
     },
   ]
+
+  // More to compare, this 30 days against the 30 before.
+  const aov = kpiByKey.get('aov')
+  const cancels = kpiByKey.get('cancellation_rate')
+  const lead = kpiByKey.get('lead_time')
+  const days = (value: number) => `${value.toFixed(1)} ${Math.round(value * 10) === 10 ? 'day' : 'days'}`
+  const comparisons = [
+    aov && {
+      key: 'aov',
+      label: 'Average booking',
+      now: aov.value,
+      then: before(aov.value, aov.deltaPercent),
+      nowLabel: formatCurrency(aov.value, tenant.currency),
+      thenLabel: formatCurrency(Math.round(before(aov.value, aov.deltaPercent)), tenant.currency),
+      delta: aov.deltaPercent,
+      good: goodOf(aov.deltaPercent),
+    },
+    cancels && {
+      key: 'cancels',
+      label: 'Cancellations',
+      now: cancels.value,
+      then: before(cancels.value, cancels.deltaPercent),
+      nowLabel: `${cancels.value.toFixed(1)}%`,
+      thenLabel: `${before(cancels.value, cancels.deltaPercent).toFixed(1)}%`,
+      delta: cancels.deltaPercent,
+      good: goodOf(cancels.deltaPercent, false),
+    },
+    lead && {
+      key: 'lead',
+      label: 'Booked ahead',
+      now: lead.value,
+      then: before(lead.value, lead.deltaPercent),
+      nowLabel: days(lead.value),
+      thenLabel: days(before(lead.value, lead.deltaPercent)),
+      delta: lead.deltaPercent,
+      good: goodOf(lead.deltaPercent),
+    },
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   // Only what the live band draws crosses to the browser.
   const pulseSlots = overview.todayDepartures.map((event) => ({
@@ -154,7 +199,7 @@ export default async function DashboardOverviewPage() {
           <RevenueBars points={series} currency={tenant.currency} className="h-full" />
         </Reveal>
         <Reveal className="min-w-0 xl:col-span-4" delay={0.16} distance={16}>
-          <CapacityRings rings={rings} className="h-full" />
+          <CapacityRings rings={rings} comparisons={comparisons} className="h-full" />
         </Reveal>
       </div>
 
